@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { parseGuestCode } from "@/lib/guest-qr"
 import CoachDashboardMemberLayout from "./CoachDashboardMemberLayout"
+import CoachClientCards from "./CoachClientCards"
 import CoachActivityPanel from "./CoachActivityPanel"
 import CoachScheduleOverview from "./CoachScheduleOverview"
 import CoachSessionPlanner from "./CoachSessionPlanner"
@@ -27,8 +28,8 @@ function deadlineLabel(shift: Shift) {
   const day = new Date(Date.parse(dateOnly(shift.starts_at)+"T12:00:00Z") - 86400000).toISOString().slice(0,10)
   return day + " at 8:00 PM (PH)"
 }
-type CoachTab = "home" | "schedule" | "payments" | "profile"
-export default function CoachHomeClient({coach,tab="home"}:{coach:Coach|null;tab?:CoachTab}) {
+type CoachTab = "home" | "schedule" | "clients" | "payments" | "profile"
+export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{coach:Coach|null;tab?:CoachTab;initialMemberCode?:string}) {
   const [plannerRefresh,setPlannerRefresh]=useState(0)
   const [data,setData]=useState<Dashboard|null>(null)
   const [loading,setLoading]=useState(true)
@@ -139,6 +140,7 @@ export default function CoachHomeClient({coach,tab="home"}:{coach:Coach|null;tab
       {(!coach||!coach.is_active)&&<p className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-4">Your coach account is not linked or is inactive. Ask Admin for help.</p>}
       {tab==="home"&&data&&coach&&<CoachDashboardMemberLayout coach={coach} bookings={data.bookings||[]} conductions={data.conductions||[]} shifts={data.shifts||[]}/>}
       {tab==="payments"&&<CoachPaymentsDashboard/>}
+      {tab==="clients"&&coach?.is_active&&<CoachClientCards bookings={data?.bookings||[]} scheduleLoading={loading}/>}
       {loading?<p className={card}>Loading your schedule…</p>:data&&<>
         {tab==="home"&&<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Metric name="Upcoming shifts" value={upcoming.length}/>
@@ -146,7 +148,7 @@ export default function CoachHomeClient({coach,tab="home"}:{coach:Coach|null;tab
           <Metric name="Approved conductions (31d)" value={conductions.filter(c=>c.status==="approved").length}/>
           <Metric name="Pending review" value={conductions.filter(c=>c.status==="pending").length}/>
         </div>}
-        {tab==="schedule"&&<><CoachScheduleOverview key={plannerRefresh} shifts={data.shifts||[]} onRefresh={refresh} onPunch={punch} punchBusy={busy!==null} planner={<CoachSessionPlanner onCreated={async()=>{await refresh();setPlannerRefresh(v=>v+1)}}/>}/><details className="rounded-[24px] border border-white/10 bg-[#121212] p-4 md:p-6"><summary className="cursor-pointer text-lg font-bold text-orange-300">Shift confirmation & guest operations</summary><div className="mt-5 space-y-5"><section className={card}>
+        {tab==="schedule"&&<><CoachScheduleOverview key={plannerRefresh} shifts={data.shifts||[]} onRefresh={refresh} onPunch={punch} punchBusy={busy!==null} planner={<CoachSessionPlanner initialMemberCode={initialMemberCode} onCreated={async()=>{await refresh();setPlannerRefresh(v=>v+1)}}/>}/><details className="rounded-[24px] border border-white/10 bg-[#121212] p-4 md:p-6"><summary className="cursor-pointer text-lg font-bold text-orange-300">Shift confirmation & guest operations</summary><div className="mt-5 space-y-5"><section className={card}>
           <h2 className="flex items-center gap-2 text-lg font-bold"><CalendarDays size={19} className="text-[#ff7a1a]"/> Shift confirmation</h2>
           <p className="mt-2 text-sm text-white/50">Confirm by 8:00 PM Philippine time on the day before each scheduled shift. No reply is flagged as unconfirmed, not automatically absent.</p>
           <div className="mt-4 space-y-3">
