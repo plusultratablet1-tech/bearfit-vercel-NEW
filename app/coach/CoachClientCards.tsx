@@ -1,7 +1,7 @@
 "use client"
 import {useEffect,useState} from "react"
 import Link from "next/link"
-import {Search,CalendarPlus,ChevronDown,Users} from "lucide-react"
+import {Search,CalendarPlus,ChevronRight} from "lucide-react"
 import {createClient} from "@/lib/supabase/client"
 
 type Card={
@@ -10,7 +10,6 @@ type Card={
  last_sessions:string[];membership_status?:string;balance_verified?:boolean;assignment_source?:string
 }
 type Booking={member_code:string;start_at:string;status:string;session_label?:string|null;session_type?:string}
-type Payment={member_code:string;payment_status:string;has_verified_payment:boolean}
 type Filter="All Clients"|"Active"|"Renewal Soon"|"Inactive"|"This Week"|"Today"|"Upcoming"
 const FILTERS:Filter[]=["All Clients","Active","Renewal Soon","Inactive","This Week","Today","Upcoming"]
 const db=createClient()
@@ -40,22 +39,17 @@ const bookingLabel=(value:string)=>{
 const isActive=(c:Card)=>c.membership_status?.toLowerCase()==="active"
 const renewalSoon=(c:Card)=>isActive(c)&&c.sessions_left>=0&&c.sessions_left<=2
 export default function CoachClientCards({bookings=[],scheduleLoading=false}:{bookings?:Booking[];scheduleLoading?:boolean}){
- const [cards,setCards]=useState<Card[]>([]),[payments,setPayments]=useState<Record<string,Payment>>({})
- const [loading,setLoading]=useState(true),[error,setError]=useState(""),[paymentError,setPaymentError]=useState(false)
+ const [cards,setCards]=useState<Card[]>([])
+ const [loading,setLoading]=useState(true),[error,setError]=useState("")
  const [filter,setFilter]=useState<Filter>("All Clients"),[query,setQuery]=useState(""),[visibleCount,setVisibleCount]=useState(9)
  const [version,setVersion]=useState(0)
  useEffect(()=>{
   let mounted=true
-  setLoading(true);setError("");setPaymentError(false)
-  void Promise.all([db.rpc("coach_client_cards"),db.rpc("coach_payment_tracking_overview")]).then(([roster,payment])=>{
+  setLoading(true);setError("")
+  void db.rpc("coach_client_cards").then(roster=>{
    if(!mounted)return
    if(roster.error){setError(roster.error.message);setCards([])}else setCards(Array.isArray(roster.data)?roster.data as Card[]:[])
-   if(payment.error){setPaymentError(true);setPayments({})}
-   else{
-    const list=(payment.data as {clients?:Payment[]}|null)?.clients
-    setPayments(Object.fromEntries((Array.isArray(list)?list:[]).map(c=>[c.member_code,c])))
-   }
-  }).catch(()=>{if(mounted){setError("Could not load client records.");setCards([]);setPayments({})}}).finally(()=>{if(mounted)setLoading(false)})
+  }).catch(()=>{if(mounted){setError("Could not load client records.");setCards([])}}).finally(()=>{if(mounted)setLoading(false)})
   return()=>{mounted=false}
  },[version])
  const now=Date.now(),today=manilaDay(new Date()),{start:weekStart,end:weekEnd}=weekBounds(today)
@@ -81,7 +75,6 @@ export default function CoachClientCards({bookings=[],scheduleLoading=false}:{bo
   <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{visible.map(c=>{
    const remaining=c.sessions_left,total=c.total_sessions,used=c.sessions_used
    const progress=total>0?Math.max(0,Math.min(100,remaining/total*100)):0
-   const p=payments[c.member_code]
    const upcoming=bookings.filter(b=>b.member_code===c.member_code&&b.status==="confirmed"&&Date.parse(b.start_at)>now).sort((a,b)=>Date.parse(a.start_at)-Date.parse(b.start_at))
    const href="/coach/schedule?client="+encodeURIComponent(c.member_code)+"#coach-book-session"
    return <article key={c.member_code} className="min-w-0 rounded-[20px] bg-[#242424] p-4">
@@ -93,11 +86,7 @@ export default function CoachClientCards({bookings=[],scheduleLoading=false}:{bo
     {c.balance_verified===false&&<p className="mt-2 text-xs text-amber-200">Legacy balance — no active package cycle</p>}
     <div className="mt-3 rounded-xl border border-white/10 p-3"><p className="text-xs text-white/50">Next session</p><p className="mt-1 text-sm">{scheduleLoading?"Loading…":upcoming[0]?bookingLabel(upcoming[0].start_at):"No upcoming confirmed session"}</p></div>
     <Link href={href} className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-3 py-3 text-sm font-bold"><CalendarPlus size={16}/>Book Session</Link>
-    <details className="mt-2 rounded-xl border border-white/15 p-3"><summary className="flex cursor-pointer items-center justify-between text-sm font-bold">View Client <ChevronDown size={16}/></summary>
-     <div className="mt-4 space-y-3 text-sm"><div><p className="text-xs font-bold uppercase text-white/45">Recent training history</p>{c.last_sessions?.length?<ul className="mt-2 space-y-1">{c.last_sessions.map(d=><li key={d}>{sessionLabel(d)}</li>)}</ul>:<p className="mt-2 text-xs text-white/55">No linked session dates recorded.</p>}</div>
-     <div className="border-t border-white/10 pt-3"><p className="text-xs font-bold uppercase text-white/45">Upcoming confirmed sessions</p>{upcoming.length?upcoming.map((b,i)=><p key={b.start_at+":"+i} className="mt-2 text-xs">{bookingLabel(b.start_at)} · {b.session_label||b.session_type||"Training"}</p>):<p className="mt-2 text-xs text-white/55">{scheduleLoading?"Loading…":"None scheduled"}</p>}</div>
-     <div className="border-t border-white/10 pt-3"><p className="text-xs font-bold uppercase text-white/45">Payment status · view only</p><p className="mt-2 text-orange-300">{paymentError?"Payment status unavailable":p?.payment_status||"Not recorded"}</p>{!paymentError&&p&&!p.has_verified_payment&&<p className="mt-1 text-xs text-white/55">No verified payment record. This does not establish an amount owed.</p>}<Link href="/coach/payments" className="mt-2 inline-block text-xs font-bold text-orange-300">View Payments →</Link></div></div>
-    </details>
+    <Link href={"/coach/clients/"+encodeURIComponent(c.member_code)} className="mt-2 flex items-center justify-between rounded-xl border border-white/15 px-3 py-3 text-sm font-bold">View Client <ChevronRight size={16}/></Link>
    </article>
   })}</div>}
   {!loading&&!error&&filtered.length>0&&<div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-white/50">Showing {visible.length} of {filtered.length} clients</p>{visible.length<filtered.length&&<button type="button" onClick={()=>setVisibleCount(n=>n+9)} className="rounded-xl border border-orange-500/30 px-4 py-3 text-sm font-bold text-orange-300">Show more</button>}</div>}
