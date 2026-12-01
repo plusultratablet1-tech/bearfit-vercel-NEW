@@ -39,7 +39,7 @@ function Timer({booking,now}:{booking:DailyBooking;now:number}){
  </div>
 }
 
-export default function CoachDailySessionCarousel<T extends DailyBooking>({bookings,renderActions,showManageLink=true}:{bookings:T[];renderActions?:(booking:T)=>ReactNode;showManageLink?:boolean}){
+export default function CoachDailySessionCarousel<T extends DailyBooking>({bookings,renderActions,showManageLink=true,embedded=false}:{bookings:T[];renderActions?:(booking:T)=>ReactNode;showManageLink?:boolean;embedded?:boolean}){
  const [now,setNow]=useState(()=>Date.now())
  const [index,setIndex]=useState(0)
  const track=useRef<HTMLDivElement>(null)
@@ -59,9 +59,9 @@ export default function CoachDailySessionCarousel<T extends DailyBooking>({booki
   const element=track.current
   if(element&&element.clientWidth>0)setIndex(Math.round(element.scrollLeft/element.clientWidth))
  }
- return <section aria-label="Today's client sessions" className="mt-7 min-w-0">
+ return <section aria-label="Today's client sessions" className={embedded?"mt-5 min-w-0 border-t border-white/10 pt-5":"mt-7 min-w-0"}>
   <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-   <div><p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#ff8b38]">Daily Schedule</p><h2 className="mt-1 text-xl font-extrabold md:text-2xl">Today's Client Sessions</h2><p className="mt-1 text-xs text-white/55">{new Intl.DateTimeFormat("en-PH",{timeZone:zone,dateStyle:"full"}).format(new Date(now))} · {sessions.length} session{sessions.length===1?"":"s"}</p></div>
+   <div>{!embedded&&<p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#ff8b38]">Daily Schedule</p>}<h2 className={embedded?"text-lg font-extrabold":"mt-1 text-xl font-extrabold md:text-2xl"}>Today's Client Sessions</h2><p className="mt-1 text-xs text-white/55">{!embedded&&<>{new Intl.DateTimeFormat("en-PH",{timeZone:zone,dateStyle:"full"}).format(new Date(now))} · </>}{sessions.length} session{sessions.length===1?"":"s"}</p></div>
    {showManageLink&&<Link href="/coach/schedule" className="rounded-full bg-[#ff7a1a] px-4 py-2 text-xs font-bold text-white hover:bg-[#ff8b38] md:text-sm">Manage Schedule</Link>}
   </div>
   {sessions.length===0?<div className="relative min-h-[260px] overflow-hidden rounded-[24px] border border-white/10 bg-[#191919]"><img src="/better-form.png" alt="" className="absolute inset-0 h-full w-full object-cover opacity-25"/><div className="absolute inset-0 bg-gradient-to-r from-black/95 to-black/45"/><div className="relative flex min-h-[260px] flex-col items-center justify-center px-6 text-center"><CalendarDays size={32} className="text-[#ff7a1a]"/><h3 className="mt-3 text-xl font-bold">No client sessions today</h3><p className="mt-2 text-sm text-white/55">Your assigned bookings will appear here.</p></div></div>:<>
@@ -76,7 +76,7 @@ export default function CoachDailySessionCarousel<T extends DailyBooking>({booki
       <div className="flex items-center justify-between gap-3"><span className={"rounded-full px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-white "+(b.status==="confirmed"?"bg-[#ff7a1a]":b.status==="completed"?"bg-emerald-700":"bg-[#454545]")}>{labelFor(b.status)}</span><span className="rounded-full border border-white/15 bg-black/35 px-3 py-1.5 text-[11px] font-semibold text-white/75">Client {i+1} of {sessions.length}</span></div>
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
        <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[0.18em] text-white/55">Your client</p><h3 className="mt-2 break-words text-4xl font-black leading-[0.95] sm:text-5xl lg:text-4xl">{b.member_name}</h3><p className="mt-3 text-base font-extrabold text-[#ff9b54]">{b.member_code}</p><p className="mt-4 text-xl font-bold">{displaySessionLabel(b.session_label,b.session_type)}</p><div className="mt-4 grid gap-2 text-sm text-white/75 md:text-base">{b.branch&&<span className="inline-flex items-center gap-2"><MapPin size={17} className="shrink-0 text-[#ff7a1a]"/>{b.branch}</span>}<span className="inline-flex items-center gap-2"><Clock3 size={17} className="shrink-0 text-[#ff7a1a]"/>{dateTime(b.start_at)}</span></div></div>
-       <div className="min-w-0 xl:w-[270px]"><Timer booking={b} now={now}/>{renderActions?<div className="mt-3 rounded-[20px] border border-white/10 bg-[#111111]/90 p-3">{renderActions(b)}</div>:<Link href="/coach/schedule#coach-daily-sessions" className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-[#202020] hover:bg-white/90">Session details <ChevronRight size={16}/></Link>}</div>
+       <div className="min-w-0 xl:w-[270px]"><Timer booking={b} now={now}/>{renderActions?<div className="mt-3 rounded-[20px] border border-white/10 bg-[#111111]/90 p-3">{renderActions(b)}</div>:<Link href={"/coach/schedule#coach-booking-"+encodeURIComponent(b.id)} className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-[#202020] hover:bg-white/90">Session details <ChevronRight size={16}/></Link>}</div>
       </div>
      </div>
     </article>
