@@ -2,6 +2,7 @@
 import Link from "next/link"
 import CoachDailySessionCarousel from "./CoachDailySessionCarousel"
 import CoachActivityPanel from "./CoachActivityPanel"
+import CoachNotifications from "./CoachNotifications"
 import {useCallback,useEffect,useRef,useState} from "react"
 import {createClient} from "@/lib/supabase/client"
 import {CalendarDays,MapPin,Sunrise,CheckCircle2,Clock3} from "lucide-react"
@@ -90,12 +91,17 @@ function CoachDayRoutine({bookings,shifts,onPunch,punchBusy,refreshing}:{booking
  </section>
 }
 export default function CoachDashboard({coach,bookings,conductions,shifts,onPunch,punchBusy,refreshing}:{coach:C;bookings:B[];conductions:D[];shifts:S[];onPunch:Punch;punchBusy:boolean;refreshing:boolean}){
+useEffect(()=>{
+ const reveal=()=>{if(window.location.hash==="#coach-day-routine"){const details=document.getElementById("coach-day-routine");if(details instanceof HTMLDetailsElement){details.open=true;details.scrollIntoView({block:"start"})}}}
+ reveal();window.addEventListener("hashchange",reveal);return()=>window.removeEventListener("hashchange",reveal)
+},[])
 const today=day(new Date().toISOString()),month=today.slice(0,7)
 const monthBookings=bookings.filter(b=>day(b.start_at).startsWith(month))
 const approved=conductions.filter(c=>c.session_date.startsWith(month)&&c.status==="approved")
 const id=coach.username?.toLowerCase()==="coachnate" ? "CoachNate" : "C"+(coach.username?.match(/^coach(\d+)$/i)?.[1]||"0").padStart(4,"0")
 return <div className="w-full min-w-0"><div className="py-5"><h1 className="text-2xl text-white/75 md:text-3xl">Welcome, <b className="text-white">{coach.display_name}</b></h1><p className="mt-2 text-sm text-white/45">{coach.allowedBranches?.length ? coach.allowedBranches.join(" · ") : coach.branch} · {coach.username?.toLowerCase()==="coachnate" ? "CoachNate" : coach.username}</p></div><div className="overflow-hidden rounded-[26px] border border-[#30394a] bg-[#121212] shadow-2xl"><div className="p-4 md:p-6">
-<CoachDayRoutine bookings={bookings} shifts={shifts} onPunch={onPunch} punchBusy={punchBusy} refreshing={refreshing}/>
+<CoachNotifications/>
+<details id="coach-day-routine" className="mb-5 rounded-xl border border-white/10 bg-[#171717] p-3 [&_section]:mb-0 [&_section]:mt-3"><summary className="cursor-pointer text-sm font-bold">Daily attendance · Start / End My Day</summary><CoachDayRoutine bookings={bookings} shifts={shifts} onPunch={onPunch} punchBusy={punchBusy} refreshing={refreshing}/></details>
 <section className="flex flex-col gap-4 sm:flex-row sm:items-center"><div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-[3px] border-[#ff7a1a] bg-[#25324a] text-2xl font-black text-orange-300">{coach.display_name.slice(0,1)}</div><div className="flex-1"><h2 className="text-2xl font-black">{coach.display_name} <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs text-emerald-300">Active</span></h2><div className="mt-4 flex justify-between text-xs uppercase text-white/50"><span>Monthly Session Progress</span><span>{approved.length} of {monthBookings.length} sessions</span></div><div className="mt-2 h-2 rounded-full bg-[#243246]"><div className="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-amber-400" style={{width:monthBookings.length?Math.min(100,100*approved.length/monthBookings.length)+"%":"0%"}}/></div><p className="mt-2 text-xs text-white/50">Approved conductions / assigned bookings</p></div></section>
 <section className="mt-6 rounded-[22px] bg-[#1c1c1c] p-6 text-center"><p className="text-xs font-bold uppercase tracking-widest text-emerald-400">Coach ID</p><p className="mt-1 text-5xl font-black">{id}</p><p className="mt-2 flex justify-center gap-2 text-white/60"><MapPin size={18} className="text-orange-500"/>{coach.allowedBranches?.length ? coach.allowedBranches.join(" · ") : coach.branch}</p><div className="mt-5 flex flex-wrap justify-center gap-3 text-xs"><span className="rounded-full bg-emerald-500/15 p-3 text-emerald-300">Coach: Strength &amp; Conditioning</span></div></section>
 <CoachDailySessionCarousel bookings={bookings}/>
