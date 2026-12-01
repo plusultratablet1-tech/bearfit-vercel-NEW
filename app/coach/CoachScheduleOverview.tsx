@@ -165,7 +165,9 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
    className="mt-2 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-200 disabled:opacity-50">Report no-show to Admin</button>
  </div>}</div>)}{shiftList.map(s=><p key={s.id} className="mt-2 rounded-lg border border-white/10 p-3 text-sm">Shift: {ph(s.starts_at)} – {ph(s.ends_at)} · {s.response}</p>)}</div></section>
   <div id="coach-daily-sessions" className="scroll-mt-6">
-   <CoachDailySessionCarousel bookings={todays} showManageLink={false} renderActions={b=><>
+   <div className="flex justify-end"><button type="button" disabled={busy!==null} onClick={()=>void load()} className="rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-white/75 disabled:opacity-40">Refresh attendance</button></div>
+   <CoachDailySessionCarousel bookings={bookings} showManageLink={false} renderActions={b=><>
+   {clientArrivals[b.id]&&<p className="text-xs font-semibold text-emerald-300">Member checked in · {clientArrivals[b.id]} (PH)</p>}
    {b.coach_response&&<p className="mt-2 text-xs text-emerald-300">Your response: {b.coach_response}</p>}
    {b.status==="confirmed"&&<p className={"mt-2 text-xs font-semibold "+(clientFinal[b.id]?"text-emerald-300":"text-amber-200")}>
      {clientFinal[b.id]?"Member confirmed FINAL booking":"Member final confirmation is pending"}
