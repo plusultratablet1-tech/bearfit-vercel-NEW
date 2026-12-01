@@ -52,6 +52,20 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
     setLoading(false)
   },[coach?.is_active])
   useEffect(()=>{void refresh()},[refresh])
+  useEffect(()=>{
+    if(tab!=="home"||!coach?.is_active||busy!==null||loading)return
+    let live=true
+    async function updateHome(){
+      try{
+        const {data:result,error:e}=await supabase.rpc("coach_operational_dashboard")
+        if(live&&!e&&result)setData(result as Dashboard)
+      }catch{ /* manual refresh remains available */ }
+    }
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void updateHome()},30000)
+    const visible=()=>{if(document.visibilityState==="visible")void updateHome()}
+    document.addEventListener("visibilitychange",visible)
+    return()=>{live=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",visible)}
+  },[tab,coach?.is_active,busy,loading])
   async function respond(id:string,response:"confirmed"|"unavailable") {
     if(response==="unavailable" && (reason[id]||"").trim().length<5){setError("Please enter a reason of at least five characters.");return}
     setBusy(id+":response");setError("");setNotice("")
@@ -129,7 +143,7 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
     <div className="mx-auto max-w-[1180px] space-y-6 px-4 pb-28 pt-5 md:px-6 lg:px-8 lg:pb-7 lg:pt-7">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
         <div><p className="text-xs font-bold uppercase tracking-[.2em] text-orange-300">BEARFIT / COACH PORTAL</p>
-          <h1 className="mt-2 text-2xl font-black">Welcome{coach?", "+coach.display_name:""}</h1>
+          {tab!=="home"||!data||!coach?.is_active?<h1 className="mt-2 text-2xl font-black">Welcome{coach?", "+coach.display_name:""}</h1>:null}
           <p className="mt-1 text-sm text-white/55">{coach?.allowedBranches?.length ? coach.allowedBranches.join(" · ") : (coach?.branch||"Account setup needed")} · {coach?.username?.toLowerCase()==="coachnate" ? "CoachNate" : (coach?.username||"Account not linked")}</p></div>
         <div className="flex gap-2"><button onClick={()=>void refresh()} className="rounded-xl border border-white/15 p-2.5" aria-label="Refresh"><RefreshCw size={17}/></button>
         <button type="button" disabled={busy==="signout"} onClick={()=>void signOut()}
