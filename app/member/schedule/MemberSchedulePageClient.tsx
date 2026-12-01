@@ -108,7 +108,7 @@ export default function MemberSchedulePageClient({initialData}:{initialData:Memb
     &&a.start_at===b.start_at&&a.end_at===b.end_at&&a.coach_user_id===b.assigned_coach_user_id
     &&a.branch===b.branch&&a.session_type===b.session_type&&a.session_label===b.session_label&&a.slot_id===b.slot_id)
   const unconfirmed=upcoming.filter(b=>b.status==="confirmed"&&!currentAck(b))
-  const coachName=(b:BookingRow)=>initialData.coaches.find(c=>c.id===b.assigned_coach_user_id)?.full_name??"Assigned coach (confirm with Admin)"
+  const coachName=(b:BookingRow)=>initialData.coaches.find(c=>c.id===b.assigned_coach_user_id)?.full_name??"Assigned coach"
 
   function moveMonth(offset:number){
     const next=nextMonth(month,offset)
@@ -123,7 +123,7 @@ export default function MemberSchedulePageClient({initialData}:{initialData:Memb
     if(rpcError){setError(rpcError.message);return}
     const bookedId=(requested as {booking_id?:string}|null)?.booking_id
     if(bookedId){const {error:termsError}=await supabase.rpc("member_accept_booking_no_show_terms",{p_booking_id:bookedId});if(termsError){setError("Booking request created, but policy confirmation failed. Open My Requests below and confirm your terms: "+termsError.message);setReload(v=>v+1);router.refresh();return}}
-    setSuccess("Booking requested and cancellation policy recorded. No sessions deducted.")
+    setSuccess("Booking requested and cancellation policy recorded. Your coach will confirm. No sessions deducted.")
     setReload(v=>v+1);router.refresh()
   }
   async function requestCustom(event:FormEvent){
@@ -141,7 +141,7 @@ export default function MemberSchedulePageClient({initialData}:{initialData:Memb
     if(rpcError){setError(rpcError.message);return}
     const bookedId=(requested as {booking_id?:string}|null)?.booking_id
     if(bookedId){const {error:termsError}=await supabase.rpc("member_accept_booking_no_show_terms",{p_booking_id:bookedId});if(termsError){setError("Request submitted, but terms confirmation failed. Confirm the booking below: "+termsError.message);setReload(v=>v+1);router.refresh();return}}
-    setSuccess("Custom request submitted with your policy acknowledgment. Admin must confirm it.")
+    setSuccess("Custom request submitted with your policy acknowledgment. Your coach will confirm the schedule.")
     setCustomOpen(false);setReload(v=>v+1);router.refresh()
   }
   async function cancelBooking(booking:BookingRow){
@@ -254,7 +254,7 @@ export default function MemberSchedulePageClient({initialData}:{initialData:Memb
                   <p className="mt-2 flex items-center gap-2 text-sm text-white/65"><Clock3 size={15}/>{time(slot.start_at)} – {time(slot.end_at)}</p>
                   <p className="mt-1 flex items-center gap-2 text-sm text-white/65"><Users size={15}/>{slot.coach_name}</p>
                   <p className={"mt-3 text-sm font-bold "+(slot.remaining>0?"text-emerald-300":"text-amber-300")}>{slot.remaining>0?slot.remaining+" of "+slot.capacity+" spots left":"Fully booked"} <span className="font-normal text-white/45">· {slot.booked} confirmed</span></p>
-                  {late&&<p className="mt-2 text-xs text-amber-300">Less than 24 hours: contact staff/admin</p>}
+                  {late&&<p className="mt-2 text-xs text-amber-300">Less than 24 hours: contact your coach</p>}
                   {eligible?.blocking_reason&&<p className="mt-2 text-xs text-red-300">{eligible.blocking_reason}</p>}
                   <button disabled={disabled||!policyAccepted} onClick={()=>void requestSlot(slot)} className="mt-3 w-full rounded-xl bg-[#ff7a1a] px-4 py-3 text-sm font-bold disabled:bg-white/10 disabled:text-white/35">{working===slot.id?"Requesting…":"Request session"}</button>
                 </article>
@@ -268,7 +268,8 @@ export default function MemberSchedulePageClient({initialData}:{initialData:Memb
         <aside className="space-y-4">
           <div className="rounded-[24px] border border-white/10 bg-[#141414] p-5">
             <h2 className="flex items-center gap-2 text-xl font-bold"><CalendarDays size={19}/>My requests</h2>
-            <p className="mt-1 text-xs text-white/50">Pending requests need Admin confirmation. For sessions with accepted new terms, free cancellation closes at 10:00 PM the night before; older bookings retain their original four-hour window.</p>
+            <p className="mt-1 text-xs text-white/50">Pending requests are decided by your coach. For sessions with accepted new terms, free cancellation closes at 10:00 PM the night before; older bookings retain their original four-hour window.</p>
+            {monthBookings.some(b=>b.status==="rejected")&&<details className="mt-3 rounded-xl border border-white/10 p-3"><summary className="cursor-pointer text-xs font-bold text-white/65">Declined requests</summary>{monthBookings.filter(b=>b.status==="rejected").map(b=><div key={b.id} className="mt-3 border-t border-white/10 pt-3 text-xs text-white/60"><p className="font-bold text-white">{displaySessionLabel(b.session_label,b.session_type)} · Declined</p><p className="mt-1">{fmt(b.start_at??b.requested_start_at)}</p><p className="mt-1">{(b as BookingRow&{cancel_reason?:string|null}).cancel_reason||"Contact your coach for another time."}</p></div>)}</details>}
             <div className="mt-4 space-y-3">{upcoming.length===0?<p className="text-sm text-white/45">No pending or confirmed bookings this month.</p>:upcoming.map(b=><article key={b.id} className="rounded-2xl bg-white/5 p-4">
               <div className="flex items-start justify-between gap-2"><b className="text-sm">{displaySessionLabel(b.session_label,b.session_type)}</b><span className="text-xs uppercase text-orange-300">{b.status}</span></div>
               <p className="mt-2 text-sm text-white/55">{fmt(b.start_at??b.requested_start_at)}</p><p className="mt-1 text-xs text-amber-100">Free cancellation cutoff: {fmt(cutoffForBooking(b.start_at??b.requested_start_at,Boolean(acceptedTerms[b.id])))} Philippine time {acceptedTerms[b.id]?"(new policy)":"(original booking rule)"}</p>
@@ -289,7 +290,7 @@ export default function MemberSchedulePageClient({initialData}:{initialData:Memb
           </div>
           {customOpen&&<form onSubmit={requestCustom} className="rounded-[24px] border border-orange-400/25 bg-[#141414] p-5">
             <h2 className="text-lg font-bold">Custom session request</h2>
-            <p className="mt-1 text-xs text-white/50">Choose a preferred time at least 24 hours ahead. Admin confirms the final slot.</p>
+            <p className="mt-1 text-xs text-white/50">Choose a preferred time at least 24 hours ahead. Your coach confirms the final slot.</p>
             <label className="mt-4 block text-xs text-white/65">Training type
               <select value={custom.sessionLabel} onChange={e=>setCustom({...custom,sessionLabel:e.target.value})} className="mt-1 w-full rounded-xl bg-[#242424] p-3 text-sm">{SESSION_TAXONOMY.map(x=><option key={x.label} value={x.label}>{x.label}</option>)}</select>
             </label>
@@ -297,7 +298,7 @@ export default function MemberSchedulePageClient({initialData}:{initialData:Memb
               <input type="datetime-local" required value={custom.start} onChange={e=>setCustom({...custom,start:e.target.value})} className="mt-1 w-full rounded-xl bg-[#242424] p-3 text-sm"/>
             </label>
             <label className="mt-3 block text-xs text-white/65">Preferred coach
-              <select value={custom.coach} onChange={e=>setCustom({...custom,coach:e.target.value})} className="mt-1 w-full rounded-xl bg-[#242424] p-3 text-sm"><option value="">Any available coach</option>{initialData.coaches.map(c=><option key={c.id} value={c.id}>{c.full_name}</option>)}</select>
+              <select value={custom.coach} onChange={e=>setCustom({...custom,coach:e.target.value})} className="mt-1 w-full rounded-xl bg-[#242424] p-3 text-sm"><option value="">My assigned coach</option>{initialData.coaches.map(c=><option key={c.id} value={c.id}>{c.full_name}</option>)}</select>
             </label>
             <label className="mt-3 block text-xs text-white/65">Duration
               <select value={custom.duration} onChange={e=>setCustom({...custom,duration:e.target.value})} className="mt-1 w-full rounded-xl bg-[#242424] p-3 text-sm">{[30,45,60,90].map(n=><option key={n} value={n}>{n} minutes</option>)}</select>
