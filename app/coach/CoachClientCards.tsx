@@ -46,7 +46,7 @@ export default function CoachClientCards({bookings=[],scheduleLoading=false}:{bo
  useEffect(()=>{
   let mounted=true
   setLoading(true);setError("")
-  void db.rpc("coach_client_cards").then(roster=>{
+  void Promise.resolve(db.rpc("coach_client_cards")).then(roster=>{
    if(!mounted)return
    if(roster.error){setError(roster.error.message);setCards([])}else setCards(Array.isArray(roster.data)?roster.data as Card[]:[])
   }).catch(()=>{if(mounted){setError("Could not load client records.");setCards([])}}).finally(()=>{if(mounted)setLoading(false)})
