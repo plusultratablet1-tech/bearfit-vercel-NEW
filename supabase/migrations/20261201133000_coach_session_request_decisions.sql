@@ -35,6 +35,7 @@ begin
   if p_require_pending and v_booking.status<>'pending' then raise exception 'Booking is no longer pending'; end if;
   select * into v_member from public.members where id=v_booking.member_id;
 
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('bearfit-confirm-member:'||v_member.id::text,0));
   v_slot_id:=coalesce(p_slot_id,v_booking.slot_id);
   if v_slot_id is null then
     v_coach:=coalesce(p_assigned_coach_user_id,v_booking.requested_coach_user_id);
@@ -266,12 +267,13 @@ begin
  end if;
  if m.status is distinct from 'active' or m.membership_status is distinct from 'active' then raise exception 'Member must have an active membership'; end if;
  if b.request_kind not in ('slot','custom') then raise exception 'Unsupported request type'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('bearfit-confirm-member:'||m.id::text,0));
  if p_action='reschedule' then
    if p_new_start_at is null then raise exception 'Choose the revised date and time'; end if;
    v_start:=p_new_start_at;
    v_end:=v_start+make_interval(mins=>b.requested_duration_minutes);
  elsif b.slot_id is not null then
-   select * into s from public.schedule_slots where id=b.slot_id for share;
+   select * into s from public.schedule_slots where id=b.slot_id for update;
    if not found or s.status<>'open' or s.coach_user_id is distinct from v_uid or s.branch is distinct from b.branch then raise exception 'Requested slot unavailable'; end if;
    v_start:=s.start_at; v_end:=s.end_at;
  else
@@ -284,8 +286,7 @@ begin
      and pc.status='active' and pc.sessions_left>0 and pc.sessions_left=m.sessions_left and pc.sessions_used=m.sessions_used and pc.sessions_total=m.total_sessions
      and (pc.expires_at is null or pc.expires_at>=v_end)) then raise exception 'Package balance or validity needs reconciliation'; end if;
  end if;
- -- Serialize member confirmations, then reuse the existing coach and slot locks and capacity checks.
- perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('bearfit-confirm-member:'||m.id::text,0));
+ -- The member lock is held before the slot lock; the core applies coach capacity checks.
  if p_action='reschedule' then
    update public.bookings set slot_id=null,request_kind='custom',requested_start_at=v_start,start_at=v_start,end_at=v_end where id=b.id;
  end if;
