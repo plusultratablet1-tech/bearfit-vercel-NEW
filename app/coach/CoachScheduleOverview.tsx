@@ -38,6 +38,7 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
  const [data,setData]=useState<Overview>({bookings:[],requests:[]}),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState<string|null>(null),[reason,setReason]=useState<Record<string,string>>({}),[week,setWeek]=useState(()=>monday(localDay(new Date().toISOString()))),[selected,setSelected]=useState(()=>localDay(new Date().toISOString()))
  const [now,setNow]=useState(()=>Date.now())
  const [attendanceLoaded,setAttendanceLoaded]=useState(false)
+ const [arrivalsLoaded,setArrivalsLoaded]=useState(false)
  const loadSequence=useRef(0)
  const [revisedTimes,setRevisedTimes]=useState<Record<string,string>>({})
  const [clockDialog,setClockDialog]=useState<{shiftId:string;action:"in"|"out"}|null>(null)
@@ -62,6 +63,7 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
    else{setData(r.data as Overview);if(!silent)setError(finals.error?.message??arrivals.error?.message??"")}
    if(finals.error)setClientFinal({})
    else setClientFinal((finals.data??{}) as Record<string,boolean>)
+   setArrivalsLoaded(!arrivals.error)
    if(arrivals.error){setClientArrivals({});if(!silent)setError(arrivals.error.message)}
    else setClientArrivals((arrivals.data??{}) as Record<string,string>)
    setLoading(false)
@@ -127,7 +129,7 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
    setNotice("Attendance report sent to Admin for review. No session was deducted.")
    await load()
  }
- const canComplete=(b:Booking)=>b.status==="confirmed"&&Boolean(clientArrivals[b.id])&&
+ const canComplete=(b:Booking)=>arrivalsLoaded&&b.status==="confirmed"&&Boolean(clientArrivals[b.id])&&
     now>=Date.parse(b.start_at)+20*60000&&
     now<=Date.parse(b.end_at)+3*3600000
  async function completeSession(b:Booking){
@@ -142,7 +144,7 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
    await load()
    await onRefresh()
  }
- const canReportNoShow=(b:Booking)=>b.status==="confirmed"&&!clientArrivals[b.id]&&Boolean(b.end_at)&&Date.parse(b.end_at)<=now
+ const canReportNoShow=(b:Booking)=>arrivalsLoaded&&b.status==="confirmed"&&!clientArrivals[b.id]&&Boolean(b.end_at)&&Date.parse(b.end_at)<=now
  async function respond(id:string,response:"available"|"conflict"|"cancel_requested"){if(response!=="available"&&(reason[id]||"").trim().length<5){setError("Please enter a reason or alternative time of at least 5 characters.");return}setBusy(id);setError("");setNotice("");const r=await db.rpc("coach_schedule_respond",{p_booking_id:id,p_response:response,p_reason:reason[id]||null});setBusy(null);if(r.error)setError(r.error.message);else{setNotice("Response saved for Admin review. Official booking status unchanged.");await load();await onRefresh()}}
  async function decideRequest(id:string,action:"confirm"|"reschedule"|"decline"){
    if(busy!==null)return
@@ -173,8 +175,8 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
    ||confirmedToday[0]
  const onDuty=Boolean(attendance?.clock_in_at&&!attendance.clock_out_at&&!overdueClockIn)
  const dayClosed=Boolean(attendance?.clock_out_at)
- const nextTitle=loading||!attendanceLoaded?"Checking your schedule…":overdueClockIn?"Attendance review required":dayClosed?"Working day completed":!onDuty?"Clock in to begin your day":nextBooking?canComplete(nextBooking)?"Ready to complete":clientArrivals[nextBooking.id]?now>Date.parse(nextBooking.end_at)+3*3600000?"Completion window closed":"Member checked in":now>=Date.parse(nextBooking.end_at)?"Attendance needs review":now<Date.parse(nextBooking.start_at)?"Your next session":"Awaiting member check-in":requests.length?"Review session requests":"You're up to date"
- const nextDescription=loading||!attendanceLoaded?"Loading coach attendance and session records.":overdueClockIn?"Resolve the previous open clock-in with Admin before starting another.":dayClosed?"Clock-out recorded. Review your sessions and activity below.":!onDuty?"Use the GPS clock-in above when you arrive at the gym.":nextBooking?canComplete(nextBooking)?"Complete after training is finished. One session is recorded.":clientArrivals[nextBooking.id]?now>Date.parse(nextBooking.end_at)+3*3600000?"Ask Admin to review this session.":now<Date.parse(nextBooking.start_at)+20*60000?"Completion becomes available 20 minutes after the scheduled start.":"Review verified attendance.":now>=Date.parse(nextBooking.end_at)?"No verified arrival recorded. Review the session before reporting an absence.":"Ask the member to use I'm Here when they arrive.":requests.length?"Confirm, reschedule or decline pending client requests.":"Book another session or clock out when your work is finished."
+ const nextTitle=loading||!attendanceLoaded?"Checking your schedule…":overdueClockIn?"Attendance review required":dayClosed?"Working day completed":!onDuty?"Clock in to begin your day":nextBooking?!arrivalsLoaded?"Attendance status unavailable":canComplete(nextBooking)?"Ready to complete":clientArrivals[nextBooking.id]?now>Date.parse(nextBooking.end_at)+3*3600000?"Completion window closed":"Member checked in":now>=Date.parse(nextBooking.end_at)?"Attendance needs review":now<Date.parse(nextBooking.start_at)?"Your next session":"Awaiting member check-in":requests.length?"Review session requests":"You're up to date"
+ const nextDescription=loading||!attendanceLoaded?"Loading coach attendance and session records.":overdueClockIn?"Resolve the previous open clock-in with Admin before starting another.":dayClosed?"Clock-out recorded. Review your sessions and activity below.":!onDuty?"Use the GPS clock-in above when you arrive at the gym.":nextBooking?!arrivalsLoaded?"Refresh attendance in the session details before making attendance decisions.":canComplete(nextBooking)?"Complete after training is finished. One session is recorded.":clientArrivals[nextBooking.id]?now>Date.parse(nextBooking.end_at)+3*3600000?"Ask Admin to review this session.":now<Date.parse(nextBooking.start_at)+20*60000?"Completion becomes available 20 minutes after the scheduled start.":"Review verified attendance.":now>=Date.parse(nextBooking.end_at)?"No verified arrival recorded. Review the session before reporting an absence.":"Ask the member to use I'm Here when they arrive.":requests.length?"Confirm, reschedule or decline pending client requests.":"Book another session or clock out when your work is finished."
  function focusBooking(b:Booking){
    setWeek(monday(today));setSelected(today)
    window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>{
@@ -261,7 +263,7 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
        className="w-full rounded-xl bg-white px-4 py-3 text-sm font-black text-[#171717] disabled:cursor-not-allowed disabled:opacity-40">
        {busy===b.id?"Recording…":"Complete Session"}
      </button>
-     {!clientArrivals[b.id]&&<p className="mt-2 text-xs text-amber-200">Awaiting member's verified I'm Here check-in. Missing arrival? Ask Admin to review.</p>}
+     {!clientArrivals[b.id]&&<p className="mt-2 text-xs text-amber-200">{arrivalsLoaded?"Awaiting member's verified I'm Here check-in. Missing arrival? Ask Admin to review.":"Attendance status unavailable. Refresh attendance before proceeding."}</p>}
      {clientArrivals[b.id]&&!canComplete(b)&&<p className="mt-2 text-xs text-white/50">{now>Date.parse(b.end_at)+3*3600000?"Completion window closed. Ask Admin to review.":"Completion opens 20 minutes after the scheduled start."}</p>}
    </div>}
    {b.status==="completed"&&<p className="mt-3 text-xs font-semibold text-emerald-300">Session completed · package record updated</p>}
