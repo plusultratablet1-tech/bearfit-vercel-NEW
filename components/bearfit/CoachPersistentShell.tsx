@@ -7,7 +7,7 @@ import {
   Bell,
   CalendarDays,
   CreditCard,
-  ScanLine,
+  Users,
   Home,
   LogOut,
   MessageCircle,
@@ -21,7 +21,7 @@ const supabase = createClient()
 const navItems = [
   { label: "Home", icon: Home, href: "/coach", activePath: "/coach" },
   { label: "Schedule", icon: CalendarDays, href: "/coach/schedule", activePath: "/coach/schedule" },
-  { label: "Scan QR", icon: ScanLine, href: "/coach/scan-qr", activePath: "/coach/scan-qr" },
+  { label: "Clients", icon: Users, href: "/coach/clients", activePath: "/coach/clients" },
   { label: "Payments", icon: CreditCard, href: "/coach/payments", activePath: "/coach/payments" },
   { label: "Profile", icon: UserIcon, href: "/coach/profile", activePath: "/coach/profile" },
 ]
