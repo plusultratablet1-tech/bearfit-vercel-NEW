@@ -1,6 +1,5 @@
 "use client"
 import Link from "next/link"
-import CoachClientCards from "./CoachClientCards"
 import CoachDailySessionCarousel from "./CoachDailySessionCarousel"
 import CoachActivityPanel from "./CoachActivityPanel"
 import {useState} from "react"
@@ -23,7 +22,7 @@ return <div className="w-full min-w-0"><div className="py-5"><h1 className="text
 <section className="flex flex-col gap-4 sm:flex-row sm:items-center"><div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-[3px] border-[#ff7a1a] bg-[#25324a] text-2xl font-black text-orange-300">{coach.display_name.slice(0,1)}</div><div className="flex-1"><h2 className="text-2xl font-black">{coach.display_name} <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs text-emerald-300">Active</span></h2><div className="mt-4 flex justify-between text-xs uppercase text-white/50"><span>Monthly Session Progress</span><span>{approved.length} of {monthBookings.length} sessions</span></div><div className="mt-2 h-2 rounded-full bg-[#243246]"><div className="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-amber-400" style={{width:monthBookings.length?Math.min(100,100*approved.length/monthBookings.length)+"%":"0%"}}/></div><p className="mt-2 text-xs text-white/50">Approved conductions / assigned bookings</p></div></section>
 <section className="mt-6 rounded-[22px] bg-[#1c1c1c] p-6 text-center"><p className="text-xs font-bold uppercase tracking-widest text-emerald-400">Coach ID</p><p className="mt-1 text-5xl font-black">{id}</p><p className="mt-2 flex justify-center gap-2 text-white/60"><MapPin size={18} className="text-orange-500"/>{coach.allowedBranches?.length ? coach.allowedBranches.join(" · ") : coach.branch}</p><div className="mt-5 flex flex-wrap justify-center gap-3 text-xs"><span className="rounded-full bg-emerald-500/15 p-3 text-emerald-300">Coach: Strength &amp; Conditioning</span><span className="rounded-full bg-white/10 p-3">{shifts.some(s=>s.clock_in_at&&!s.clock_out_at)?"On Duty":"Off Duty"}</span></div></section>
 <CoachDailySessionCarousel bookings={bookings}/>
-<CoachClientCards bookings={bookings}/>
+<div className="mt-5"><Link href="/coach/clients" className="inline-flex rounded-xl border border-white/15 px-4 py-3 text-sm font-bold text-orange-300">View my clients →</Link></div>
 <CoachActivityPanel/>
 <div className="mt-7"><h3 className="mb-3 text-lg font-black">Updates &amp; Reminders</h3><div className="relative min-h-[220px] overflow-hidden rounded-[24px]"><img src="/onboarding/better-form1.jpg" alt="" className="absolute inset-0 h-full w-full object-cover"/><div className="absolute inset-0 bg-gradient-to-r from-[#ff6b0a]/95 to-[#ff8a2a]/75"/><div className="relative p-7"><p className="text-xs uppercase">Schedule</p><h3 className="mt-3 text-2xl font-black">Confirm your next session</h3><p className="mt-3 text-sm">Review client sessions and verify member GPS arrivals in your Schedule.</p><Link href="/coach/schedule" className="mt-5 inline-flex rounded-full bg-white px-5 py-3 text-sm font-bold text-black">Open Schedule</Link></div></div></div>
 </div></div></div>
