@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { parseGuestCode } from "@/lib/guest-qr"
 import CoachDashboardMemberLayout from "./CoachDashboardMemberLayout"
+import {disableCoachNotifications} from "./CoachNotifications"
 import CoachClientCards from "./CoachClientCards"
 import CoachActivityPanel from "./CoachActivityPanel"
 import CoachScheduleOverview from "./CoachScheduleOverview"
@@ -101,6 +102,7 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
       // a coach's own logout should not unexpectedly end other devices' sessions.
       // Supabase local signOut clears SSR-backed browser cookies even when its
       // best-effort server refresh-token revocation encounters a stale session.
+      try { await disableCoachNotifications() } catch { /* sign-out still proceeds; push endpoints expire */ }
       const { error: logoutError } = await supabase.auth.signOut({ scope: "local" })
       const { data: { session } } = await supabase.auth.getSession()
       if (session) {
