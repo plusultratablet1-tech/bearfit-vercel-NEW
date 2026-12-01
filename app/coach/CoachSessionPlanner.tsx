@@ -22,12 +22,12 @@ function futurePhilippineDateTime(){
  * Coach-owned booking proposals. Writes only pending rows through a scoped
  * Postgres RPC; Admin retains official confirmation, payroll and deductions.
  */
-export default function CoachSessionPlanner({onCreated}:{onCreated:()=>Promise<void>}){
-  const [open,setOpen]=useState(false)
+export default function CoachSessionPlanner({onCreated,initialMemberCode}:{onCreated:()=>Promise<void>;initialMemberCode?:string}){
+  const [open,setOpen]=useState(Boolean(initialMemberCode))
   const [clients,setClients]=useState<Client[]>([])
   const [rosterLoading,setRosterLoading]=useState(false)
   const [rosterError,setRosterError]=useState("")
-  const [memberCode,setMemberCode]=useState("")
+  const [memberCode,setMemberCode]=useState(initialMemberCode||"")
   const [sessionLabel,setSessionLabel]=useState<string>("Strength Training")
   const [start,setStart]=useState(futurePhilippineDateTime)
   const [duration,setDuration]=useState("60")
@@ -47,6 +47,7 @@ export default function CoachSessionPlanner({onCreated}:{onCreated:()=>Promise<v
       if(error){setRosterError(error.message);return}
       const list=Array.isArray(data)?data as Client[]:[]
       setClients(list)
+      setMemberCode(value=>list.some(c=>c.member_code===value)?value:"")
       setRosterError("")
     })
     return ()=>{active=false}
@@ -78,7 +79,7 @@ export default function CoachSessionPlanner({onCreated}:{onCreated:()=>Promise<v
     try{await onCreated()}catch{setError("Request saved, but refreshing your schedule failed. Reload the page to see it.")}
   }
 
-  return <section className="rounded-[24px] border border-orange-500/25 bg-[#171717] p-4 md:p-6">
+  return <section id="coach-book-session" className="scroll-mt-6 rounded-[24px] border border-orange-500/25 bg-[#171717] p-4 md:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <p className="text-xs font-bold uppercase tracking-widest text-orange-300">Daily & weekly planner</p>
