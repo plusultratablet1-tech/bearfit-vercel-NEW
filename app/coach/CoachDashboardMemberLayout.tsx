@@ -5,7 +5,7 @@ import CoachActivityPanel from "./CoachActivityPanel"
 import CoachNotifications from "./CoachNotifications"
 import {useCallback,useEffect,useRef,useState} from "react"
 import {createClient} from "@/lib/supabase/client"
-import {CalendarDays,MapPin,Sunrise,CheckCircle2,Clock3} from "lucide-react"
+import {CalendarDays,MapPin,Sunrise,CheckCircle2,Clock3,Moon,Sun} from "lucide-react"
 type B={id:string;start_at:string;end_at?:string|null;branch?:string|null;session_label:string|null;session_type:string;member_name:string;member_code:string;status:string}
 type C={display_name:string;branch:string;username:string|null;is_active:boolean;allowedBranches?:string[]}
 type D={session_date:string;status:string;member_name:string}
@@ -16,7 +16,8 @@ type OpenStatus={enabled:boolean;clock_in_at?:string|null;clock_out_at?:string|n
 const db=createClient()
 function day(s:string){if(!s||!Number.isFinite(Date.parse(s)))return "";const p=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(s));const x=(v:string)=>p.find(z=>z.type===v)?.value||"";return x("year")+"-"+x("month")+"-"+x("day")}
 const date=(s:string)=>new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",dateStyle:"medium",timeStyle:"short"}).format(new Date(s))
-function CoachDayRoutine({bookings,shifts,onPunch,punchBusy,refreshing}:{bookings:B[];shifts:S[];onPunch:Punch;punchBusy:boolean;refreshing:boolean}){
+type DaySnapshot={state:"checking"|"before"|"during"|"after"|"review";today:string;now:number;count:number;completed:number;remaining:number}
+function CoachDayRoutine({bookings,shifts,onPunch,punchBusy,refreshing,onSnapshot}:{bookings:B[];shifts:S[];onPunch:Punch;punchBusy:boolean;refreshing:boolean;onSnapshot:(snapshot:DaySnapshot)=>void}){
  const [now,setNow]=useState(()=>Date.now())
  const [attendance,setAttendance]=useState<OpenStatus|null>(null)
  const [gpsEnabled,setGpsEnabled]=useState(false)
@@ -57,6 +58,8 @@ function CoachDayRoutine({bookings,shifts,onPunch,punchBusy,refreshing}:{booking
  const pending=todayBookings.filter(b=>b.status==="pending").length
  const next=remaining.find(b=>Date.parse(b.end_at||"")>=now)||remaining[0]
  const count=completed+remaining.length
+ const state:DaySnapshot["state"]=!ready?"checking":overdue?"review":closed?"after":onDuty?"during":"before"
+ useEffect(()=>{onSnapshot({state,today,now,count,completed,remaining:remaining.length})},[state,today,now,count,completed,remaining.length,onSnapshot])
  const clockLabel=(s:string|null|undefined)=>s&&Number.isFinite(Date.parse(s))?new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",hour:"numeric",minute:"2-digit"}).format(new Date(s)):"—"
  const duration=record?.clock_in_at?Math.max(0,Math.floor(((record.clock_out_at?Date.parse(record.clock_out_at):now)-Date.parse(record.clock_in_at))/60000)):0
  const validDuration=Number.isFinite(duration)
@@ -91,17 +94,33 @@ function CoachDayRoutine({bookings,shifts,onPunch,punchBusy,refreshing}:{booking
  </section>
 }
 export default function CoachDashboard({coach,bookings,conductions,shifts,onPunch,punchBusy,refreshing}:{coach:C;bookings:B[];conductions:D[];shifts:S[];onPunch:Punch;punchBusy:boolean;refreshing:boolean}){
+const [snapshot,setSnapshot]=useState<DaySnapshot|null>(null)
 useEffect(()=>{
  const reveal=()=>{if(window.location.hash==="#coach-day-routine"){const details=document.getElementById("coach-day-routine");if(details instanceof HTMLDetailsElement){details.open=true;details.scrollIntoView({block:"start"})}}}
  reveal();window.addEventListener("hashchange",reveal);return()=>window.removeEventListener("hashchange",reveal)
 },[])
-const today=day(new Date().toISOString()),month=today.slice(0,7)
+const today=snapshot?.today||day(new Date().toISOString()),month=today.slice(0,7)
+const displayName=coach.display_name.trim()
+const coachName=/^coach\b/i.test(displayName)?displayName:"Coach"+(displayName?" "+displayName:"")
+const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Manila",hour:"2-digit",hourCycle:"h23"}).format(new Date(snapshot?.now||Date.now())))
+const greeting=hour<12?"Good morning":hour<18?"Good afternoon":"Good evening"
+const state=snapshot?.state||"checking"
+const count=snapshot?.count??0,completed=snapshot?.completed??0,remaining=snapshot?.remaining??0
+const welcome=state==="after"?"Great work today, "+coachName+"!":state==="during"?"Keep it going, "+coachName+"!":greeting+", "+coachName+"!"
+const supporting=state==="after"?"Rest, recover and come back stronger.":state==="during"?"Every session makes a difference.":"Another day to make your clients stronger."
+const GreetingIcon=state==="after"||hour>=18&&state!=="during"?Moon:state==="during"||hour>=12?Sun:Sunrise
 const monthBookings=bookings.filter(b=>day(b.start_at).startsWith(month))
 const approved=conductions.filter(c=>c.session_date.startsWith(month)&&c.status==="approved")
 const id=coach.username?.toLowerCase()==="coachnate" ? "CoachNate" : "C"+(coach.username?.match(/^coach(\d+)$/i)?.[1]||"0").padStart(4,"0")
-return <div className="w-full min-w-0"><div className="py-5"><h1 className="text-2xl text-white/75 md:text-3xl">Welcome, <b className="text-white">{coach.display_name}</b></h1><p className="mt-2 text-sm text-white/45">{coach.allowedBranches?.length ? coach.allowedBranches.join(" · ") : coach.branch} · {coach.username?.toLowerCase()==="coachnate" ? "CoachNate" : coach.username}</p></div><div className="overflow-hidden rounded-[26px] border border-[#30394a] bg-[#121212] shadow-2xl"><div className="p-4 md:p-6">
+return <div className="w-full min-w-0"><section aria-label="Daily welcome" className="pb-5">
+ <div className="flex items-start justify-between gap-4">
+  <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-widest text-orange-300">{new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",dateStyle:"full"}).format(new Date(snapshot?.now||Date.now()))}</p><h1 className="mt-2 break-words text-2xl font-black md:text-3xl">{welcome}</h1><p className="mt-2 text-sm text-white/55">{supporting}</p></div>
+  <GreetingIcon size={32} className="shrink-0 text-orange-400" aria-hidden="true"/>
+ </div>
+ {state==="review"?<p className="mt-3 text-sm text-amber-200">Attendance needs review before you begin another day.</p>:state!=="checking"&&<div className="mt-4 rounded-xl border border-white/10 bg-[#1c1c1c] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{state==="before"?(count?count+" training session"+(count===1?"":"s")+" scheduled today.":"No confirmed training sessions today."):state==="after"?completed+" session"+(completed===1?"":"s")+" completed today.":completed+" of "+count+" sessions completed today."}</p><span className={"text-xs font-bold "+(state==="during"||state==="after"?"text-emerald-300":"text-white/50")}>{state==="during"?"On duty":state==="after"?"Clocked out":"Before work"}</span></div>{state==="during"&&count>0&&<div role="progressbar" aria-label="Daily session progress" aria-valuemin={0} aria-valuemax={count} aria-valuenow={completed} className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-orange-500" style={{width:(100*completed/count)+"%"}}/></div>}{state==="after"&&remaining>0&&<p className="mt-2 text-xs text-amber-200">{remaining} confirmed session(s) still need attention.</p>}</div>}
+ </section><div className="overflow-hidden rounded-[26px] border border-[#30394a] bg-[#121212] shadow-2xl"><div className="p-4 md:p-6">
 <CoachNotifications/>
-<details id="coach-day-routine" className="mb-5 rounded-xl border border-white/10 bg-[#171717] p-3 [&_section]:mb-0 [&_section]:mt-3"><summary className="cursor-pointer text-sm font-bold">Daily attendance · Start / End My Day</summary><CoachDayRoutine bookings={bookings} shifts={shifts} onPunch={onPunch} punchBusy={punchBusy} refreshing={refreshing}/></details>
+<details id="coach-day-routine" className="mb-5 rounded-xl border border-white/10 bg-[#171717] p-3 [&_section]:mb-0 [&_section]:mt-3"><summary className="cursor-pointer text-sm font-bold">Daily attendance · Start / End My Day</summary><CoachDayRoutine bookings={bookings} shifts={shifts} onPunch={onPunch} punchBusy={punchBusy} refreshing={refreshing} onSnapshot={setSnapshot}/></details>
 <section className="flex flex-col gap-4 sm:flex-row sm:items-center"><div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-[3px] border-[#ff7a1a] bg-[#25324a] text-2xl font-black text-orange-300">{coach.display_name.slice(0,1)}</div><div className="flex-1"><h2 className="text-2xl font-black">{coach.display_name} <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs text-emerald-300">Active</span></h2><div className="mt-4 flex justify-between text-xs uppercase text-white/50"><span>Monthly Session Progress</span><span>{approved.length} of {monthBookings.length} sessions</span></div><div className="mt-2 h-2 rounded-full bg-[#243246]"><div className="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-amber-400" style={{width:monthBookings.length?Math.min(100,100*approved.length/monthBookings.length)+"%":"0%"}}/></div><p className="mt-2 text-xs text-white/50">Approved conductions / assigned bookings</p></div></section>
 <section className="mt-6 rounded-[22px] bg-[#1c1c1c] p-6 text-center"><p className="text-xs font-bold uppercase tracking-widest text-emerald-400">Coach ID</p><p className="mt-1 text-5xl font-black">{id}</p><p className="mt-2 flex justify-center gap-2 text-white/60"><MapPin size={18} className="text-orange-500"/>{coach.allowedBranches?.length ? coach.allowedBranches.join(" · ") : coach.branch}</p><div className="mt-5 flex flex-wrap justify-center gap-3 text-xs"><span className="rounded-full bg-emerald-500/15 p-3 text-emerald-300">Coach: Strength &amp; Conditioning</span></div></section>
 <CoachDailySessionCarousel bookings={bookings}/>
