@@ -53,7 +53,7 @@ export default function CoachDailySessionCarousel<T extends DailyBooking>({booki
   if(!element)return
   setIndex(next)
   const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  element.scrollTo({left:next*element.clientWidth,behavior:reduce?"instant":"smooth"})
+  element.scrollTo({left:next*element.clientWidth,behavior:reduce?"auto":"smooth"})
  }
  function syncIndex(){
   const element=track.current
