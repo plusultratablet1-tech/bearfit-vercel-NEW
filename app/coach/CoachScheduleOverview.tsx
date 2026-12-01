@@ -1,5 +1,5 @@
 "use client"
-import {useEffect,useMemo,useState} from "react"
+import {useEffect,useMemo,useState,type ReactNode} from "react"
 import {createClient} from "@/lib/supabase/client"
 import CoachDailySessionCarousel from "./CoachDailySessionCarousel"
 import {CalendarDays,Clock3,Users,CheckCircle2,AlertTriangle,ChevronLeft,ChevronRight} from "lucide-react"
@@ -35,8 +35,9 @@ function calendarLabel(s:string){
  const value=new Date(s+"T12:00:00Z")
  return Number.isNaN(value.getTime())?"—":new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",year:"numeric"}).format(value)
 }
-export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBusy}:{shifts:Shift[];onRefresh:()=>Promise<void>;onPunch:(id:string,action:"in"|"out",fix:{latitude:number;longitude:number;accuracy:number;observedAt:string})=>Promise<boolean>;punchBusy:boolean}){
+export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBusy,planner}:{planner?:ReactNode;shifts:Shift[];onRefresh:()=>Promise<void>;onPunch:(id:string,action:"in"|"out",fix:{latitude:number;longitude:number;accuracy:number;observedAt:string})=>Promise<boolean>;punchBusy:boolean}){
  const [data,setData]=useState<Overview>({bookings:[],requests:[]}),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState<string|null>(null),[reason,setReason]=useState<Record<string,string>>({}),[week,setWeek]=useState(()=>monday(localDay(new Date().toISOString()))),[selected,setSelected]=useState(()=>localDay(new Date().toISOString()))
+ const [revisedTimes,setRevisedTimes]=useState<Record<string,string>>({})
  const [clockDialog,setClockDialog]=useState<{shiftId:string;action:"in"|"out"}|null>(null)
  const [clientFinal,setClientFinal]=useState<Record<string,boolean>>({})
  const [clientArrivals,setClientArrivals]=useState<Record<string,string>>({})
@@ -124,7 +125,29 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
    await onRefresh()
  }
  const canReportNoShow=(b:Booking)=>b.status==="confirmed"&&Boolean(b.end_at)&&Date.parse(b.end_at)<=Date.now()
- async function respond(id:string,response:"available"|"conflict"|"cancel_requested"){setBusy(id);setError("");setNotice("");const r=await db.rpc("coach_schedule_respond",{p_booking_id:id,p_response:response,p_reason:reason[id]||null});setBusy(null);if(r.error)setError(r.error.message);else{setNotice("Response saved for Admin review. Official booking status unchanged.");await load();await onRefresh()}}
+ async function respond(id:string,response:"available"|"conflict"|"cancel_requested"){if(response!=="available"&&(reason[id]||"").trim().length<5){setError("Please enter a reason or alternative time of at least 5 characters.");return}setBusy(id);setError("");setNotice("");const r=await db.rpc("coach_schedule_respond",{p_booking_id:id,p_response:response,p_reason:reason[id]||null});setBusy(null);if(r.error)setError(r.error.message);else{setNotice("Response saved for Admin review. Official booking status unchanged.");await load();await onRefresh()}}
+ async function decideRequest(id:string,action:"confirm"|"reschedule"|"decline"){
+   if(busy!==null)return
+   let revised:string|null=null
+   if(action==="reschedule"){
+     const value=revisedTimes[id]
+     if(!value){setError("Choose a revised date and time (Philippines).");return}
+     const parsed=new Date(value+":00+08:00")
+     if(Number.isNaN(parsed.getTime())){setError("Choose a valid date and time.");return}
+     revised=parsed.toISOString()
+   }
+   if(action==="decline"&&(reason[id]||"").trim().length<5){setError("Enter a decline reason of at least 5 characters.");return}
+   if(action==="decline"&&!window.confirm("Decline this request? No session will be deducted."))return
+   if(action==="reschedule"&&!window.confirm("Confirm the revised schedule? The member must acknowledge the new time."))return
+   setBusy(id);setError("");setNotice("")
+   try{
+     const {error:e}=await db.rpc("coach_decide_session_request",{p_booking_id:id,p_action:action,p_new_start_at:revised,p_reason:reason[id]||null})
+     if(e){setError(e.message);return}
+     setNotice(action==="decline"?"Request declined. No session deducted.":action==="reschedule"?"Revised schedule confirmed. Member acknowledgment required.":"Session confirmed. Member and Admin records updated.")
+     await load();await onRefresh()
+   }catch(e){setError(e instanceof Error?e.message:"Unable to update request.")}
+   finally{setBusy(null)}
+ }
  return <div className="space-y-5">
  <div className="flex flex-col gap-4 border-b border-white/10 pb-5 xl:flex-row xl:items-start xl:justify-between">
  <div><p className="text-xs font-black uppercase tracking-[.22em] text-orange-300">Coach Operations · Admin-connected</p><h1 className="mt-2 text-3xl font-black">My Schedule</h1><p className="mt-2 text-sm text-white/50">Coach & Admin-connected schedule · Philippines time</p></div>
@@ -149,24 +172,40 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
  {notice&&<p role="status" className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">{notice}</p>}
  <section className="overflow-hidden rounded-[26px] border border-[#30394a] bg-[#121212] p-4 md:p-6">
   <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[[CalendarDays,"Today's sessions",todays.length],[CheckCircle2,"Completed today",completed.length],[AlertTriangle,"Pending response",pending],[Clock3,"Next session",upcoming[0]?new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",hour:"numeric",minute:"2-digit"}).format(new Date(upcoming[0].start_at)):"—"]].map(([Icon,label,value],i)=>{const Glyph=Icon as typeof CalendarDays;return <div key={i} className="rounded-[20px] bg-[#242424] p-4"><Glyph size={20} className="text-orange-400"/><p className="mt-3 text-xs text-white/55">{label as string}</p><p className="mt-2 text-2xl font-black">{value as string|number}</p></div>})}</div>
-  <section className="mt-7"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-orange-300">Weekly Calendar</p><h2 className="mt-1 text-xl font-black">Assigned shifts & client sessions</h2></div><div className="flex items-center gap-2"><button aria-label="Previous week" onClick={()=>{setWeek(addDays(week,-7));setSelected(addDays(week,-7))}} className="rounded-xl border border-white/15 p-2"><ChevronLeft size={19}/></button><span className="text-xs text-white/65">{start} – {end}</span><button aria-label="Next week" onClick={()=>{setWeek(addDays(week,7));setSelected(addDays(week,7))}} className="rounded-xl border border-white/15 p-2"><ChevronRight size={19}/></button><button onClick={()=>{setWeek(monday(today));setSelected(today)}} className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-bold">Today</button></div></div>
-  <div className="mt-4 grid grid-cols-7 gap-1.5">{days.map(day=><button key={day} onClick={()=>setSelected(day)} aria-pressed={selected===day} className={"min-h-24 rounded-xl border p-2 text-center "+(selected===day?"border-orange-500 bg-orange-500/15":"border-white/10 bg-[#242424]")}><p className="text-[10px] text-white/50">{new Intl.DateTimeFormat("en-PH",{weekday:"short",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"))}</p><p className="mt-1 font-black">{day.slice(-2)}</p><p className="mt-2 text-[10px] text-orange-300">{bookings.filter(b=>localDay(b.start_at)===day).length} session(s)</p><p className="text-[10px] text-emerald-300">{shifts.filter(s=>localDay(s.starts_at)===day).length} shift(s)</p></button>)}</div>
-  <div className="mt-4 rounded-2xl bg-[#202020] p-4"><h3 className="font-bold">{selected} · Daily view</h3>{dayList.length===0&&shiftList.length===0&&<p className="mt-3 text-sm text-white/50">No sessions or shifts assigned for this day.</p>}{dayList.map(b=><div key={b.id} className="mt-3 rounded-xl border border-white/10 p-3"><p className="font-semibold">{b.member_name} · {b.member_code}</p><p className="mt-1 text-xs text-white/60">{ph(b.start_at)} · {b.session_label||b.session_type} · {b.status}</p>{b.coach_response&&<p className="mt-1 text-xs text-orange-300">Coach response: {b.coach_response}</p>}
-   {clientArrivals[b.id]&&<p className="mt-2 text-xs font-semibold text-emerald-300">Member checked in at {clientArrivals[b.id]} (PH)</p>}
-   {b.status==="confirmed"&&<p className={"mt-2 text-xs font-semibold "+(clientFinal[b.id]?"text-emerald-300":"text-amber-200")}>
-     {clientFinal[b.id]?"Member confirmed FINAL schedule":"Awaiting client final schedule acknowledgment — remind member"}
-   </p>}
- {canReportNoShow(b)&&<div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
-  <p className="text-xs text-amber-100">Client did not attend? Report evidence to Admin. Coaches cannot deduct sessions.</p>
-  <input aria-label={"Absence evidence for "+b.member_name} placeholder="Attendance facts / attempted contact (8+ characters)" maxLength={1200}
-   value={reason[b.id]??""} onChange={e=>setReason(v=>({...v,[b.id]:e.target.value}))}
-   className="mt-2 w-full rounded-lg border border-white/10 bg-[#161616] px-3 py-2 text-sm"/>
-  <button disabled={busy!==null} onClick={()=>void reportNoShow(b)}
-   className="mt-2 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-200 disabled:opacity-50">Report no-show to Admin</button>
- </div>}</div>)}{shiftList.map(s=><p key={s.id} className="mt-2 rounded-lg border border-white/10 p-3 text-sm">Shift: {ph(s.starts_at)} – {ph(s.ends_at)} · {s.response}</p>)}</div></section>
+  <section id="coach-session-requests" className="mt-7 scroll-mt-6 rounded-[24px] border border-white/10 bg-[#171717] p-4 md:p-5">
+   <div className="flex items-start justify-between gap-3">
+    <div><p className="text-[11px] font-extrabold uppercase tracking-[.18em] text-orange-300">Requires your attention</p><h2 className="mt-1 text-xl font-black">Session Requests</h2><p className="mt-1 text-xs text-white/55">Confirm, reschedule or decline your client requests. Admin receives the record.</p></div>
+    <span className="rounded-full bg-orange-500/15 px-3 py-2 text-sm font-bold text-orange-300" aria-label="Pending session requests">{requests.length}</span>
+   </div>
+   <div className="mt-4 grid grid-cols-3 gap-2">
+    {[[requests.length,"Pending requests"],[todays.filter(b=>b.status==="confirmed").length,"Confirmed today"],[completed.length,"Completed today"]].map(([value,label])=><div key={label} className="min-w-0 rounded-2xl bg-[#242424] p-3 text-center"><p className="text-xl font-black tabular-nums">{loading?"—":value}</p><p className="mt-1 text-[10px] text-white/55 sm:text-xs">{label}</p></div>)}
+   </div>
+   <details open className="mt-4">
+    <summary className="cursor-pointer rounded-xl border border-white/10 px-3 py-3 text-sm font-bold">Pending requests ({requests.length})</summary>
+    {loading?<p className="mt-3 text-sm text-white/55">Loading session requests…</p>:requests.length===0?<p className="mt-3 rounded-xl bg-[#242424] p-4 text-sm text-white/55">No pending requests for this coach.</p>:
+    [...requests].sort((a,b)=>Number(Boolean(a.coach_response))-Number(Boolean(b.coach_response))||Date.parse(a.start_at)-Date.parse(b.start_at)).map(r=><article key={r.id} className="mt-3 rounded-2xl border border-white/10 bg-[#242424] p-4">
+     <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-black">{r.member_name}</p><p className="mt-1 text-xs text-orange-300">{r.member_code} · {r.session_label||r.session_type}</p></div><span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/75">{"Pending decision"}</span></div>
+     <p className="mt-3 flex items-center gap-2 text-sm text-white/70"><Clock3 size={16} className="shrink-0 text-orange-400"/>{ph(r.start_at)}</p>
+     {r.coach_reason&&<p className="mt-2 break-words text-xs text-white/60">Saved note: {r.coach_reason}</p>}
+     <div className="mt-4 grid gap-2 sm:grid-cols-2">
+      <button type="button" disabled={busy!==null} onClick={()=>void decideRequest(r.id,"confirm")} className="rounded-xl bg-orange-500 px-3 py-3 text-sm font-bold disabled:opacity-40">{busy===r.id?"Saving…":"Confirm Session"}</button>
+      <details className="rounded-xl border border-white/20 p-3">
+       <summary className="cursor-pointer text-sm font-bold">Reschedule</summary>
+       <label className="mt-3 block text-xs text-white/55">New date and time (PH)<input type="datetime-local" value={revisedTimes[r.id]||""} onChange={e=>setRevisedTimes(v=>({...v,[r.id]:e.target.value}))} className="mt-2 block w-full rounded-lg bg-[#161616] p-2 text-sm text-white"/></label>
+       <button type="button" disabled={busy!==null} onClick={()=>void decideRequest(r.id,"reschedule")} className="mt-3 w-full rounded-lg bg-orange-500 p-2 text-xs font-bold disabled:opacity-40">Confirm revised schedule</button>
+      </details>
+     </div>
+     <details className="mt-3 rounded-xl border border-white/10 p-3"><summary className="cursor-pointer text-sm font-semibold text-red-300">Decline request</summary>
+      <label className="mt-3 block text-xs text-white/55">Reason (required)<textarea maxLength={300} value={reason[r.id]||""} onChange={e=>setReason(v=>({...v,[r.id]:e.target.value}))} className="mt-2 block w-full rounded-lg bg-[#161616] p-3 text-sm text-white"/></label>
+      <button type="button" disabled={busy!==null} onClick={()=>void decideRequest(r.id,"decline")} className="mt-2 rounded-lg border border-red-400/40 px-3 py-2 text-xs font-bold text-red-300 disabled:opacity-40">Decline</button>
+     </details>
+     <p className="mt-2 text-[11px] text-white/50">No session deducted by confirming or rescheduling. Revised times require member acknowledgment.</p>
+    </article>)}
+   </details>
+  </section>
   <div id="coach-daily-sessions" className="scroll-mt-6">
    <div className="flex justify-end"><button type="button" disabled={busy!==null} onClick={()=>void load()} className="rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-white/75 disabled:opacity-40">Refresh attendance</button></div>
-   <CoachDailySessionCarousel bookings={bookings} showManageLink={false} renderActions={b=><>
+   <CoachDailySessionCarousel bookings={bookings.filter(b=>["confirmed","completed","no_show"].includes(b.status))} showManageLink={false} renderActions={b=><>
    {clientArrivals[b.id]&&<p className="text-xs font-semibold text-emerald-300">Member checked in · {clientArrivals[b.id]} (PH)</p>}
    {b.coach_response&&<p className="mt-2 text-xs text-emerald-300">Your response: {b.coach_response}</p>}
    {b.status==="confirmed"&&<p className={"mt-2 text-xs font-semibold "+(clientFinal[b.id]?"text-emerald-300":"text-amber-200")}>
@@ -184,7 +223,23 @@ export default function CoachScheduleOverview({shifts,onRefresh,onPunch,punchBus
    <div className="mt-3 flex flex-wrap gap-2"><button disabled={busy!==null||b.status!=="confirmed"} onClick={()=>void respond(b.id,"available")} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold disabled:opacity-40">I'm available</button><button disabled={busy!==null||b.status!=="confirmed"} onClick={()=>void respond(b.id,"cancel_requested")} className="rounded-lg border border-white/20 px-3 py-2 text-xs disabled:opacity-40">Request cancellation</button></div><input aria-label={"Reason for "+b.member_name} placeholder="Reason for conflict/cancellation" maxLength={300} value={reason[b.id]||""} onChange={e=>setReason(v=>({...v,[b.id]:e.target.value}))} className="mt-3 w-full rounded-lg border border-white/10 bg-[#161616] px-3 py-2 text-sm"/>
    </>}/>
   </div>
-  <section className="mt-7 rounded-[24px] bg-[#171717] p-5"><h2 className="text-xl font-black">Session Requests</h2><p className="mt-1 text-sm text-white/50">Member requests addressed to you, awaiting Admin confirmation.</p>{requests.length===0?<p className="mt-4 text-sm text-white/50">No pending requests for this coach.</p>:requests.map(r=><div key={r.id} className="mt-4 rounded-xl border border-white/10 bg-[#242424] p-4"><p className="font-bold">{r.member_name} · {r.member_code}</p><p className="mt-1 text-xs text-white/55">{ph(r.start_at)} · {r.session_label||r.session_type}</p>{r.coach_response&&<p className="mt-1 text-xs text-orange-300">Your response: {r.coach_response}</p>}<input aria-label={"Conflict reason for "+r.member_name} placeholder="Reason if unavailable" value={reason[r.id]||""} onChange={e=>setReason(v=>({...v,[r.id]:e.target.value}))} className="mt-3 w-full rounded-lg bg-[#161616] p-2 text-sm"/><div className="mt-3 flex flex-wrap gap-2"><button disabled={busy!==null} onClick={()=>void respond(r.id,"available")} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold">Available</button><button disabled={busy!==null} onClick={()=>void respond(r.id,"conflict")} className="rounded-lg border border-white/20 px-3 py-2 text-xs">Report conflict</button></div></div>)}</section>
+  {planner&&<div className="mt-7">{planner}</div>}
+  <section className="mt-7"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-orange-300">Weekly Calendar</p><h2 className="mt-1 text-xl font-black">Assigned shifts & client sessions</h2></div><div className="flex items-center gap-2"><button aria-label="Previous week" onClick={()=>{setWeek(addDays(week,-7));setSelected(addDays(week,-7))}} className="rounded-xl border border-white/15 p-2"><ChevronLeft size={19}/></button><span className="text-xs text-white/65">{start} – {end}</span><button aria-label="Next week" onClick={()=>{setWeek(addDays(week,7));setSelected(addDays(week,7))}} className="rounded-xl border border-white/15 p-2"><ChevronRight size={19}/></button><button onClick={()=>{setWeek(monday(today));setSelected(today)}} className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-bold">Today</button></div></div>
+  <div className="mt-4 grid grid-cols-7 gap-1.5">{days.map(day=><button key={day} onClick={()=>setSelected(day)} aria-pressed={selected===day} className={"min-h-24 rounded-xl border p-2 text-center "+(selected===day?"border-orange-500 bg-orange-500/15":"border-white/10 bg-[#242424]")}><p className="text-[10px] text-white/50">{new Intl.DateTimeFormat("en-PH",{weekday:"short",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"))}</p><p className="mt-1 font-black">{day.slice(-2)}</p><p className="mt-2 text-[10px] text-orange-300">{bookings.filter(b=>localDay(b.start_at)===day).length} session(s)</p><p className="text-[10px] text-emerald-300">{shifts.filter(s=>localDay(s.starts_at)===day).length} shift(s)</p></button>)}</div>
+  <div className="mt-4 rounded-2xl bg-[#202020] p-4"><h3 className="font-bold">{selected} · Daily view</h3>{dayList.length===0&&shiftList.length===0&&<p className="mt-3 text-sm text-white/50">No sessions or shifts assigned for this day.</p>}{dayList.map(b=><div key={b.id} className="mt-3 rounded-xl border border-white/10 p-3"><p className="font-semibold">{b.member_name} · {b.member_code}</p><p className="mt-1 text-xs text-white/60">{ph(b.start_at)} · {b.session_label||b.session_type} · {b.status}</p>{b.coach_response&&<p className="mt-1 text-xs text-orange-300">Coach response: {b.coach_response}</p>}
+   {clientArrivals[b.id]&&<p className="mt-2 text-xs font-semibold text-emerald-300">Member checked in at {clientArrivals[b.id]} (PH)</p>}
+   {b.status==="confirmed"&&<p className={"mt-2 text-xs font-semibold "+(clientFinal[b.id]?"text-emerald-300":"text-amber-200")}>
+     {clientFinal[b.id]?"Member confirmed FINAL schedule":"Awaiting client final schedule acknowledgment — remind member"}
+   </p>}
+ {canReportNoShow(b)&&<div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
+  <p className="text-xs text-amber-100">Client did not attend? Report evidence to Admin. Coaches cannot deduct sessions.</p>
+  <input aria-label={"Absence evidence for "+b.member_name} placeholder="Attendance facts / attempted contact (8+ characters)" maxLength={1200}
+   value={reason[b.id]??""} onChange={e=>setReason(v=>({...v,[b.id]:e.target.value}))}
+   className="mt-2 w-full rounded-lg border border-white/10 bg-[#161616] px-3 py-2 text-sm"/>
+  <button disabled={busy!==null} onClick={()=>void reportNoShow(b)}
+   className="mt-2 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-200 disabled:opacity-50">Report no-show to Admin</button>
+ </div>}</div>)}{shiftList.map(s=><p key={s.id} className="mt-2 rounded-lg border border-white/10 p-3 text-sm">Shift: {ph(s.starts_at)} – {ph(s.ends_at)} · {s.response}</p>)}</div></section>
+
  </section>
  {clockDialog&&<div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!clockSubmitting)setClockDialog(null)}}>
   <div role="dialog" aria-modal="true" aria-labelledby="coach-clock-dialog-title" className="w-full max-w-sm rounded-[24px] border border-white/15 bg-[#171717] p-6 shadow-2xl">
