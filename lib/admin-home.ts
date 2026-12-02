@@ -55,8 +55,8 @@ export function statsFor(data:HomeData,selected:DashboardBranch){
  return {
   missingCycles:members.filter(m=>(m.sessions_left??m.remaining_sessions??0)>0&&!cycleMembers.has(m.id)).length,
   missingLogin:members.filter(m=>norm(m.membership_status||m.status)==="active"&&!m.user_id).length,
-  onDuty:new Set(open.filter(s=>s.clock_in_at>=data.startUtc&&s.clock_in_at<data.endUtc).map(s=>s.coach_id)).size,
-  olderOpenShifts:open.filter(s=>s.clock_in_at<data.startUtc).length,
+  onDuty:new Set(open.filter(s=>Date.parse(s.clock_in_at)>=Date.parse(data.startUtc)&&Date.parse(s.clock_in_at)<Date.parse(data.endUtc)).map(s=>s.coach_id)).size,
+  olderOpenShifts:open.filter(s=>Date.parse(s.clock_in_at)<Date.parse(data.startUtc)).length,
   members:members.length,active:members.filter(m=>norm(m.membership_status||m.status)==="active").length,
   renewals:members.filter(needsRenewal).length,lowSessions:members.filter(lowSession).length,
   bookings:bookings.filter(b=>norm(b.status)==="confirmed").length,pendingBookings:pendingBookings.filter(b=>norm(b.status)==="pending").length,
