@@ -4,7 +4,7 @@ export const ALL_BRANCHES="ALL" as const
 export type DashboardBranch=BearFitBranch|typeof ALL_BRANCHES
 export type HomeMember={
  id:string;branch:string|null;membership_status:string|null;status:string|null;
- sessions_left:number|null;payment_status:string|null
+ sessions_left:number|null;payment_status:string|null;remaining_sessions?:number|null;user_id?:string|null
 }
 export type HomeBooking={id:string;branch:string|null;status:string|null;start_at:string|null;requested_start_at:string|null}
 export type HomeShift={id:string;branch:string|null;response:string|null;starts_at:string}
@@ -15,7 +15,8 @@ export type HomeData={
  members:HomeMember[];bookings:HomeBooking[];pendingBookings:HomeBooking[];
  shifts:HomeShift[];guests:HomeGuest[];pendingPayments:HomePayment[];
  paidToday:HomePayment[];checkins:HomeCheckin[];
- failed:string[];todayLabel:string;startUtc:string;endUtc:string
+ failed:string[];todayLabel:string;startUtc:string;endUtc:string;
+ cycleMemberIds?:string[];openClockins?:{id:string;coach_id:string;branch:string|null;clock_in_at:string}[]
 }
 export function manilaWindow(now:Date){
  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now)
@@ -48,12 +49,18 @@ export function statsFor(data:HomeData,selected:DashboardBranch){
  const memberBranches=new Map(data.members.map(m=>[m.id,m.branch]))
  const paid=data.paidToday.filter(p=>inBranch(memberBranches.get(p.member_id||"")||null,selected))
  const pendingPayments=data.pendingPayments.filter(p=>inBranch(memberBranches.get(p.member_id||"")||null,selected))
+ const cycleMembers=new Set(data.cycleMemberIds??[])
+ const open=(data.openClockins??[]).filter(s=>inBranch(s.branch,selected))
  const checkins=data.checkins.filter(c=>inBranch(memberBranches.get(c.member_id||"")||null,selected))
  return {
+  missingCycles:members.filter(m=>(m.sessions_left??m.remaining_sessions??0)>0&&!cycleMembers.has(m.id)).length,
+  missingLogin:members.filter(m=>norm(m.membership_status||m.status)==="active"&&!m.user_id).length,
+  onDuty:new Set(open.filter(s=>s.clock_in_at>=data.startUtc&&s.clock_in_at<data.endUtc).map(s=>s.coach_id)).size,
+  olderOpenShifts:open.filter(s=>s.clock_in_at<data.startUtc).length,
   members:members.length,active:members.filter(m=>norm(m.membership_status||m.status)==="active").length,
   renewals:members.filter(needsRenewal).length,lowSessions:members.filter(lowSession).length,
-  bookings:bookings.length,pendingBookings:pendingBookings.filter(b=>norm(b.status)==="pending").length,
-  shifts:shifts.length,shiftUnconfirmed:shifts.filter(s=>norm(s.response)!=="confirmed").length,
+  bookings:bookings.filter(b=>norm(b.status)==="confirmed").length,pendingBookings:pendingBookings.filter(b=>norm(b.status)==="pending").length,
+  shifts:shifts.length,shiftUnconfirmed:shifts.filter(s=>!["confirmed","accepted"].includes(norm(s.response))).length,
   checkins:checkins.length,guestsPending:guests.filter(isPendingGuest).length,
   paymentsPending:pendingPayments.length,
   recordedPaid:paid.reduce((n,p)=>n+Number(p.amount||0),0),
