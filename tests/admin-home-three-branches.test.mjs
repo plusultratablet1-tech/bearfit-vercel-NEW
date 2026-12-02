@@ -145,3 +145,32 @@ test("20 Home remains a review surface and routes to existing workflows",()=>{
   assert.ok(client.includes(link),link)
  assert.match(client,/Admin Home is read-only/)
 })
+
+test("21 readiness counters distinguish legacy balances and active login links by branch",()=>{
+ const d={...base,members:[
+ {id:"1",branch:a,membership_status:"active",status:"active",sessions_left:3,user_id:null},
+ {id:"2",branch:a,membership_status:"inactive",status:"inactive",sessions_left:4,user_id:null},
+ {id:"3",branch:b,membership_status:"active",status:"active",sessions_left:2,user_id:"linked"}
+ ],cycleMemberIds:["2"],openClockins:[
+ {id:"s1",coach_id:"c1",branch:a,clock_in_at:"2026-10-13T16:00:00+00:00"},
+ {id:"s2",coach_id:"c1",branch:a,clock_in_at:"2026-10-14T01:00:00Z"},
+ {id:"s3",coach_id:"c2",branch:b,clock_in_at:"2026-10-13T14:00:00Z"}
+ ]}
+ assert.equal(ops.statsFor(d,a).missingCycles,1)
+ assert.equal(ops.statsFor(d,a).missingLogin,1)
+ assert.equal(ops.statsFor(d,a).onDuty,1)
+ assert.equal(ops.statsFor(d,b).olderOpenShifts,1)
+ assert.equal(ops.statsFor(d,b).missingLogin,0)
+})
+test("22 Home excludes cancelled bookings from confirmed count",()=>{
+ const d={...base,bookings:[{id:"c",branch:a,status:"cancelled"},{id:"b",branch:a,status:"confirmed"}]}
+ assert.equal(ops.statsFor(d,a).bookings,1)
+})
+test("23 Home routes renewal and readiness links with branch scope",()=>{
+ assert.match(client,/memberLink\("renewals"\)/)
+ assert.match(client,/memberLink\("all","no_cycle"\)/)
+ assert.match(client,/memberLink\("active","no_login"\)/)
+ assert.match(client,/scope:"live"/)
+ assert.match(nav,/mobileItems/)
+ assert.match(nav,/moreItems/)
+})

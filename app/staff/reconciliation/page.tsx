@@ -5,10 +5,10 @@ import ReconciliationClient from "./ReconciliationClient"
 
 // This page is a read-only investigation view. It never approves payments,
 // adjusts member balances, certifies a coach conduction, or closes a period.
-export default async function DailyReconciliationPage({searchParams}:{searchParams:Promise<{date?:string}>}){
+export default async function DailyReconciliationPage({searchParams}:{searchParams:Promise<{date?:string;branch?:string}>}){
  const {supabase,role}=await getStaffAccess()
  if(role!=="admin")redirect("/staff/schedule")
- const {date:requestedDate}=await searchParams
+ const {date:requestedDate,branch}=await searchParams
  const date=selectedDay(requestedDate)
  const {from,to}=dayWindow(date)
  const [
@@ -47,5 +47,5 @@ export default async function DailyReconciliationPage({searchParams}:{searchPara
   guests:(guests.data??[]) as Guest[],
   failed
  }
- return <ReconciliationClient data={data}/>
+ return <ReconciliationClient key={branch??"ALL"} data={data} initialBranch={branch}/>
 }
