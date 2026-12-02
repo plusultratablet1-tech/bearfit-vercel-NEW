@@ -3,6 +3,7 @@
 import Link from "next/link"
 import {useMemo,useState} from "react"
 import {UsersRound,AlertTriangle,CheckCircle2,Clock3,Search,ChevronRight,ChevronLeft,Grid2X2,LayoutList,RefreshCw,Wallet,AlertCircle} from "lucide-react"
+import {BRANCH_IDS, type BearFitBranch} from "@/lib/branches"
 import StaffAppShell from "@/components/bearfit/StaffAppShell"
 import ActiveMemberBulkProvision from "./ActiveMemberBulkProvision"
 import {
@@ -13,7 +14,7 @@ import {
 } from "@/lib/member-control-center"
 
 export type MemberDirectoryItem=MemberDirectoryRecord & {
- last_paid_at:string|null;last_paid_amount:number|null;total_paid:number|null;user_id:string|null
+ last_paid_at:string|null;last_paid_amount:number|null;total_paid:number|null;user_id:string|null;remaining_sessions?:number|null
 }
 type GroupBy="none"|"branch"|"coach"|"package"|"sessions"
 type Layout="table"|"cards"
@@ -116,12 +117,15 @@ function MemberTable({members}:{members:MemberDirectoryItem[]}){
 }
 
 export default function StaffMembersPageClient({
- role,initialMembers,loadError,initialBranch,initialView,
-}:{role:"staff"|"admin";initialMembers:MemberDirectoryItem[];loadError:string|null;initialBranch?:string;initialView?:string}){
+ role,initialMembers,loadError,initialBranch,initialView,initialScope,initialReadiness,cycleMemberIds,
+}:{role:"staff"|"admin";initialMembers:MemberDirectoryItem[];loadError:string|null;initialBranch?:string;initialView?:string;initialScope?:string;initialReadiness?:string;cycleMemberIds?:string[]|null}){
  const [quickView,setQuickView]=useState<MemberQuickView>(()=>quickViews.find(q=>q.id===initialView)?.id??"all")
  const [layout,setLayout]=useState<Layout>("table")
  const [search,setSearch]=useState("")
- const [branchFilter,setBranchFilter]=useState(initialMembers.some(m=>m.branch===initialBranch)?initialBranch!:"ALL")
+ const [branchFilter,setBranchFilter]=useState(BRANCH_IDS.includes(initialBranch as BearFitBranch)?initialBranch!:"ALL")
+ const [liveOnly,setLiveOnly]=useState(role==="admin"&&initialScope==="live")
+ const [readiness,setReadiness]=useState(role==="admin"&&["no_login","no_cycle"].includes(initialReadiness??"")?initialReadiness!:"all")
+ const cycleSet=useMemo(()=>new Set(cycleMemberIds??[]),[cycleMemberIds])
  const [coachFilter,setCoachFilter]=useState("ALL")
  const [packageFilter,setPackageFilter]=useState("ALL")
  const [statusFilter,setStatusFilter]=useState("ALL")
@@ -129,24 +133,25 @@ export default function StaffMembersPageClient({
  const [sortBy,setSortBy]=useState<MemberSort>("priority")
  const [page,setPage]=useState(1)
 
- const branches=useMemo(()=>[...new Set(initialMembers.map(m=>m.branch).filter((v):v is string=>Boolean(v)))].sort(),[initialMembers])
+ const branches=useMemo(()=>[...new Set([...BRANCH_IDS,...initialMembers.map(m=>m.branch).filter((v):v is string=>Boolean(v))])].sort(),[initialMembers])
  const coaches=useMemo(()=>[...new Set(initialMembers.map(m=>m.coach_name).filter((v):v is string=>Boolean(v)))].sort(),[initialMembers])
  const packages=useMemo(()=>[...new Set(initialMembers.map(memberPackage))].sort(),[initialMembers])
  const statuses=useMemo(()=>[...new Set(initialMembers.map(m=>membershipState(m)))].sort(),[initialMembers])
- const stats=useMemo(()=>memberStats(initialMembers),[initialMembers])
+ const stats=useMemo(()=>memberStats(initialMembers.filter(m=>(!liveOnly||m.is_demo===false)&&(branchFilter==="ALL"||m.branch===branchFilter))),[initialMembers,liveOnly,branchFilter])
  const bulkTargets=useMemo(()=>initialMembers.filter(m=>m.branch==="Malingap Branch" && m.is_demo===false && m.status==="active" && m.membership_status==="active" && !m.user_id && typeof m.member_code==="string" && /^M[0-9]{4,6}$/.test(m.member_code)).map(m=>({id:m.id,code:m.member_code??"",name:memberDisplayName(m)})),[initialMembers])
  const filtered=useMemo(()=>{
   const needle=search.trim().toLowerCase()
   return initialMembers.filter(m=>{
    const match=[m.member_code,m.membership_id,memberDisplayName(m),m.email,m.phone,m.branch,m.coach_name,memberPackage(m)]
     .filter(Boolean).join(" ").toLowerCase()
-   return matchesMemberView(m,quickView)&&(!needle||match.includes(needle))
+   const readyMatch=readiness==="all"||(m.is_demo===false&&(readiness==="no_login"?isActiveMember(m)&&!m.user_id:cycleMemberIds!=null&&(m.sessions_left??m.remaining_sessions??0)>0&&!cycleSet.has(m.id)))
+   return (!liveOnly||m.is_demo===false)&&readyMatch&&matchesMemberView(m,quickView)&&(!needle||match.includes(needle))
     &&(branchFilter==="ALL"||m.branch===branchFilter)
     &&(coachFilter==="ALL"||m.coach_name===coachFilter)
     &&(packageFilter==="ALL"||memberPackage(m)===packageFilter)
     &&(statusFilter==="ALL"||membershipState(m)===statusFilter)
   })
- },[initialMembers,quickView,search,branchFilter,coachFilter,packageFilter,statusFilter])
+ },[initialMembers,quickView,search,branchFilter,coachFilter,packageFilter,statusFilter,liveOnly,readiness,cycleMemberIds,cycleSet])
 
  const ordered=useMemo(()=>{
   const sorted=[...filtered].sort((a,b)=>compareMembers(a,b,sortBy))
@@ -158,7 +163,7 @@ export default function StaffMembersPageClient({
  const displayed=ordered.slice((shownPage-1)*PER_PAGE,shownPage*PER_PAGE)
  const groups=groupMembers(displayed,groupBy)
  function resetPage(){setPage(1)}
- function resetAll(){setQuickView("all");setSearch("");setBranchFilter("ALL");setCoachFilter("ALL");setPackageFilter("ALL");setStatusFilter("ALL");setGroupBy("none");setSortBy("priority");resetPage()}
+ function resetAll(){setLiveOnly(false);setReadiness("all");setQuickView("all");setSearch("");setBranchFilter("ALL");setCoachFilter("ALL");setPackageFilter("ALL");setStatusFilter("ALL");setGroupBy("none");setSortBy("priority");resetPage()}
 
  return <StaffAppShell activePath="/staff/members" role={role}>
   <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 pb-28 md:px-6 lg:px-8 lg:py-7 lg:pb-8">
@@ -196,6 +201,7 @@ export default function StaffMembersPageClient({
      </button>)}
     </div>
 
+    {role==="admin"&&<div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-white/70"><label className="flex items-center gap-2"><input type="checkbox" checked={liveOnly} onChange={e=>{setLiveOnly(e.target.checked);resetPage()}}/> Exclude demo records</label><label className="flex items-center gap-2">Account & package readiness<select className={inputStyle} value={readiness} onChange={e=>{setReadiness(e.target.value);resetPage()}}><option value="all">All records</option><option value="no_login">Active without linked login</option><option value="no_cycle">Positive balance without package cycle</option></select></label>{readiness==="no_cycle"&&cycleMemberIds==null&&<span role="alert" className="text-amber-200">Package-cycle data unavailable; results cannot be verified.</span>}</div>}
     <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_repeat(4,minmax(130px,155px))]">
      <label className="relative">
       <span className="sr-only">Search members</span>
