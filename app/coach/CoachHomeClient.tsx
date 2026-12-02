@@ -9,6 +9,7 @@ import CoachActivityPanel from "./CoachActivityPanel"
 import CoachScheduleOverview from "./CoachScheduleOverview"
 import CoachSessionPlanner from "./CoachSessionPlanner"
 import CoachPaymentsDashboard from "./CoachPaymentsDashboard"
+import {CoachPaymentHomeReminder} from "@/components/bearfit/CoachPaymentReminders"
 import { CalendarDays, CheckCircle2, Clock3, ClipboardCheck, LogOut, QrCode, ShieldCheck, RefreshCw, LockKeyhole } from "lucide-react"
 
 const supabase = createClient()
@@ -138,6 +139,7 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
       {error&&<p role="alert" className="rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-200">{error}</p>}
       {notice&&<p role="status" className="rounded-xl border border-green-400/20 bg-green-400/10 p-4 text-sm text-green-200">{notice}</p>}
       {(!coach||!coach.is_active)&&<p className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-4">Your coach account is not linked or is inactive. Ask Admin for help.</p>}
+      {tab==="home"&&coach?.is_active&&<CoachPaymentHomeReminder/>}
       {tab==="home"&&data&&coach&&<CoachDashboardMemberLayout coach={coach} bookings={data.bookings||[]} conductions={data.conductions||[]} shifts={data.shifts||[]}/>}
       {tab==="payments"&&<CoachPaymentsDashboard/>}
       {tab==="clients"&&coach?.is_active&&<CoachClientCards bookings={data?.bookings||[]} scheduleLoading={loading}/>}
