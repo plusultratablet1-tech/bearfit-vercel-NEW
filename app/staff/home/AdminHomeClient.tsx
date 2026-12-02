@@ -29,21 +29,21 @@ export default function AdminHomeClient({data}:{data:HomeData}){
  const selected=useMemo(()=>statsFor(data,branch),[data,branch])
  const statsByBranch=useMemo(()=>BEARFIT_BRANCHES.map(b=>({branch:b,stats:statsFor(data,b.id)})),[data])
  const today=new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",month:"long",day:"numeric",year:"numeric"}).format(new Date(data.todayLabel+"T12:00:00+08:00"))
- const memberLink=(view="all")=>"/staff/members?"+new URLSearchParams({branch,view}).toString()
+ const memberLink=(view="all",readiness="all")=>"/staff/members?"+new URLSearchParams({branch,view,scope:"live",readiness}).toString()
  const reconcileLink="/staff/reconciliation?"+new URLSearchParams({branch}).toString()
  const needsBranch=branch===ALL_BRANCHES?"All branches":BEARFIT_BRANCHES.find(b=>b.id===branch)?.name||branch
  return <div className="mx-auto max-w-7xl space-y-6 px-4 py-5 pb-28 md:px-6 lg:px-8 lg:py-7 lg:pb-8">
   <header className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
    <div>
     <p className="text-xs font-bold uppercase tracking-[.18em] text-orange-300">BearFit / Admin Operations</p>
-    <h1 className="mt-2 text-2xl font-black md:text-3xl">Good morning, Admin!</h1>
+    <h1 className="mt-2 text-2xl font-black md:text-3xl">Welcome, Admin!</h1>
     <p className="mt-1 text-sm text-white/70">Operations overview · Monitor, act and review your day.</p>
     <p className="mt-1 text-sm text-white/55">{today} · Philippine time · {needsBranch}</p>
    </div>
    <button type="button" onClick={()=>router.refresh()} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-3 py-2.5 text-xs font-semibold text-white/70 hover:bg-white/5"><RefreshCw size={15}/>Refresh data</button>
   </header>
   {data.failed.length>0&&<div role="alert" className="rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">Some metrics could not be fully loaded ({data.failed.join(", ")}). Affected figures are shown as unavailable; retry before making decisions.</div>}
-  <Link href="/staff/reconciliation" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-400/25 bg-orange-400/10 px-4 py-4 hover:bg-orange-400/15">
+  <Link href={reconcileLink} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-400/25 bg-orange-400/10 px-4 py-4 hover:bg-orange-400/15">
     <span><strong className="block text-sm text-orange-200">Daily Reconciliation · Review your day</strong><span className="mt-1 block text-xs text-white/60">Review financial records, member check-ins, coach activity and guest access by branch.</span></span>
     <span className="flex items-center gap-2 text-xs font-bold text-orange-200">Open daily review <ArrowRight size={15}/></span>
    </Link>
@@ -61,7 +61,7 @@ export default function AdminHomeClient({data}:{data:HomeData}){
   <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_310px]">
    <div className="rounded-3xl border border-white/10 bg-[#141414] p-4 md:p-5">
     <div className="flex items-center justify-between gap-3">
-     <div><h2 className="text-lg font-black">Needs your attention</h2><p className="mt-1 text-xs text-white/45">Review queues · select a branch to filter the counts</p></div>
+     <div><h2 className="text-lg font-black">Needs your attention</h2><p className="mt-1 text-xs text-white/45">Review queues · branch filters counts; some workspaces show all branches</p></div>
      <ClockAlert size={20} className="text-orange-300"/>
     </div>
     <div className="mt-4 divide-y divide-white/10">
@@ -76,7 +76,7 @@ export default function AdminHomeClient({data}:{data:HomeData}){
       </Link>
      })}
     </div>
-    <div className="mt-3 grid gap-2 sm:grid-cols-2"><Link href="/staff/no-shows" className="rounded-xl border border-white/10 p-3 text-sm font-semibold text-orange-200">No-show reviews & disputes →</Link><Link href="/staff/payments/followups" className="rounded-xl border border-white/10 p-3 text-sm font-semibold text-orange-200">Coach payment follow-ups →</Link><Link href="/staff/packages" className="rounded-xl border border-white/10 p-3 text-sm font-semibold text-orange-200">Package attention & policy requests →</Link><Link href="/staff/coaches/attendance" className="rounded-xl border border-white/10 p-3 text-sm font-semibold text-orange-200">Older open coach shifts: {dataIncomplete(data,"openClockins")||dataIncomplete(data,"coaches")?"—":selected.olderOpenShifts} →</Link></div>
+    <div className="mt-3 grid gap-2 sm:grid-cols-2"><Link href="/staff/no-shows" className="rounded-xl border border-white/10 p-3 text-sm font-semibold text-orange-200">No-show reviews & disputes →</Link><Link href="/staff/payments/followups" className="rounded-xl border border-white/10 p-3 text-sm font-semibold text-orange-200">Coach payment follow-ups →</Link><Link href="/staff/freezes" className="rounded-xl border border-white/10 p-3 text-sm font-semibold text-orange-200">Freeze & extension requests →</Link><Link href="/staff/packages" className="rounded-xl border border-white/10 p-3 text-sm font-semibold text-orange-200">Package attention →</Link><Link href="/staff/coaches/attendance" className="rounded-xl border border-white/10 p-3 text-sm font-semibold text-orange-200">Older open coach shifts: {dataIncomplete(data,"openClockins")||dataIncomplete(data,"coaches")?"—":selected.olderOpenShifts} →</Link></div>
    </div>
    <div className="space-y-3">
     <div className="rounded-3xl border border-white/10 bg-[#141414] p-5">
@@ -87,11 +87,11 @@ export default function AdminHomeClient({data}:{data:HomeData}){
     </div>
     <div className="rounded-3xl border border-white/10 bg-[#101725] p-5">
      <h2 className="flex items-center gap-2 text-sm font-black"><ShieldCheck size={18} className="text-orange-300"/>Operational notes</h2>
-     <p className="mt-2 text-xs leading-5 text-white/55">Member payment labels marked pending are not automatically overdue. Today's check-ins come from recorded session logs; planned shifts do not prove a coach clocked in.</p>
+     <p className="mt-2 text-xs leading-5 text-white/55">Member payment labels marked pending are not automatically overdue. Today’s check-ins are recorded session logs. Coaches on duty are open clock-ins started today; older open shifts need review.</p>
     </div>
    </div>
   </section>
-  <section className="grid gap-3 md:grid-cols-2" aria-label="Account and package readiness"><div className="rounded-2xl border border-white/10 bg-[#141414] p-4"><p className="text-xs text-white/55">Positive session balances without any package cycle</p><p className="mt-2 text-3xl font-black text-orange-300">{dataIncomplete(data,"cycles")?"—":selected.missingCycles}</p><p className="mt-2 text-xs text-white/50">Review legacy balances before changing them. This is a read-only indicator.</p><Link href={memberLink()} className="mt-3 inline-block text-xs font-bold text-orange-300">Open members in selected branch →</Link></div><div className="rounded-2xl border border-white/10 bg-[#141414] p-4"><p className="text-xs text-white/55">Active members without linked login IDs</p><p className="mt-2 text-3xl font-black text-orange-300">{dataIncomplete(data,"members")?"—":selected.missingLogin}</p><p className="mt-2 text-xs text-white/50">Account linkage is not a successful login test.</p><Link href={memberLink("active")} className="mt-3 inline-block text-xs font-bold text-orange-300">Review active members →</Link></div></section>
+  <section className="grid gap-3 md:grid-cols-2" aria-label="Account and package readiness"><div className="rounded-2xl border border-white/10 bg-[#141414] p-4"><p className="text-xs text-white/55">Positive session balances without any package cycle</p><p className="mt-2 text-3xl font-black text-orange-300">{dataIncomplete(data,"cycles")?"—":selected.missingCycles}</p><p className="mt-2 text-xs text-white/50">Review legacy balances before changing them. This is a read-only indicator.</p><Link href={memberLink("all","no_cycle")} className="mt-3 inline-block text-xs font-bold text-orange-300">Review affected members →</Link></div><div className="rounded-2xl border border-white/10 bg-[#141414] p-4"><p className="text-xs text-white/55">Active members without linked login IDs</p><p className="mt-2 text-3xl font-black text-orange-300">{dataIncomplete(data,"members")?"—":selected.missingLogin}</p><p className="mt-2 text-xs text-white/50">Account linkage is not a successful login test.</p><Link href={memberLink("active","no_login")} className="mt-3 inline-block text-xs font-bold text-orange-300">Review affected members →</Link></div></section>
   <section className="space-y-2"><h2 className="text-lg font-black">Quick actions</h2><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{[{label:"Members",href:memberLink()},{label:"Record payments",href:"/staff/payments"},{label:"Manage schedule",href:"/staff/schedule"},{label:"Daily review",href:reconcileLink}].map(a=><Link key={a.label} href={a.href} className="rounded-xl border border-white/10 bg-[#141414] p-4 text-sm font-bold text-orange-200">{a.label} →</Link>)}</div></section>
   <section aria-label="Branch comparison" className="space-y-3">
    <div><h2 className="text-lg font-black">Your three branches</h2><p className="mt-1 text-xs text-white/45">Each branch has its own counts. Empty records are displayed as zero, not estimated.</p></div>
