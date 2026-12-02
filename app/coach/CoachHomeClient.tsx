@@ -58,7 +58,7 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
     if(!coach?.is_active) {setLoading(false);return}
     setLoading(true)
     const {data:result,error:e}=await supabase.rpc("coach_operational_dashboard")
-    if(e) setError(e.message)
+    if(e) {setData(null);setError(e.message)}
     else {setData(result as Dashboard);setError("")}
     setLoading(false)
   },[coach?.is_active])
@@ -147,7 +147,7 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
           aria-label="Sign out of Coach Portal" className="flex items-center gap-1 rounded-xl border border-white/15 px-3 py-2 text-sm disabled:cursor-wait disabled:opacity-60">
           <LogOut size={16}/>{busy==="signout"?"Signing out…":"Sign out"}
         </button></div></div>
-        {tab==="home"&&coach?.is_active&&<><p className="mt-2 text-sm font-semibold text-white/60">Show Up. Lead. Inspire.</p><CoachStartDayCard branch={coach.branch} allowedBranches={coach.allowedBranches} shifts={shifts} bookings={assigned} ready={Boolean(data)&&!loading&&!error} punchBusy={busy!==null} onPunch={punch} onRefresh={refresh}/></>}
+        {tab==="home"&&coach?.is_active&&<><p className="mt-2 text-sm font-semibold text-white/60">Show Up. Lead. Inspire.</p><CoachStartDayCard branch={coach.branch} allowedBranches={coach.allowedBranches} shifts={shifts} bookings={assigned} ready={Boolean(data)&&!loading} punchBusy={busy!==null} onPunch={punch} onRefresh={refresh}/></>}
       </header>
       {error&&<p role="alert" className="rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-200">{error}</p>}
       {notice&&<p role="status" className="rounded-xl border border-green-400/20 bg-green-400/10 p-4 text-sm text-green-200">{notice}</p>}
