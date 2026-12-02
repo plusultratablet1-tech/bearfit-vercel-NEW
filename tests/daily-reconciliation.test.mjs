@@ -165,7 +165,8 @@ test("20 official financial and payroll state remains untouched",()=>{
 test("21 Admin navigation links the new view, Staff navigation excludes it",()=>{
  assert.match(nav,/href: "\/staff\/reconciliation"/)
  assert.match(nav,/item.href!=="\/staff\/reconciliation"/)
- assert.match(home,/href="\/staff\/reconciliation"/)
+ assert.match(home,/href=\{reconcileLink\}/)
+ assert.match(home,/reconcileLink="\/staff\/reconciliation\?"/)
 })
 test("22 CSV download is blocked if any data source failed",()=>{
  assert.match(client,/if\(!complete\)return/)
