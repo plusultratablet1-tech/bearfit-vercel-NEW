@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { parseGuestCode } from "@/lib/guest-qr"
+import { coachGreeting, coachGreetingName } from "@/lib/coach-greeting.mjs"
 import CoachDashboardMemberLayout from "./CoachDashboardMemberLayout"
+import CoachStartDayCard from "./CoachStartDayCard"
 import CoachClientCards from "./CoachClientCards"
 import CoachActivityPanel from "./CoachActivityPanel"
 import CoachScheduleOverview from "./CoachScheduleOverview"
 import CoachSessionPlanner from "./CoachSessionPlanner"
 import CoachPaymentsDashboard from "./CoachPaymentsDashboard"
 import {CoachPaymentHomeReminder} from "@/components/bearfit/CoachPaymentReminders"
-import { CalendarDays, CheckCircle2, Clock3, ClipboardCheck, LogOut, QrCode, ShieldCheck, RefreshCw, LockKeyhole } from "lucide-react"
+import { CalendarDays, CheckCircle2, Clock3, ClipboardCheck, LogOut, QrCode, ShieldCheck, RefreshCw, LockKeyhole, Sunrise, Sun, Moon } from "lucide-react"
 
 const supabase = createClient()
 type Coach = { id: string; display_name: string; branch: string; username: string | null; is_active: boolean; allowedBranches?: string[] }
@@ -31,6 +33,15 @@ function deadlineLabel(shift: Shift) {
 }
 type CoachTab = "home" | "schedule" | "clients" | "payments" | "profile"
 export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{coach:Coach|null;tab?:CoachTab;initialMemberCode?:string}) {
+  const [greeting,setGreeting]=useState<string>("")
+  useEffect(()=>{
+    const update=()=>setGreeting(coachGreeting())
+    update()
+    const timer=window.setInterval(update,1000)
+    document.addEventListener("visibilitychange",update)
+    return ()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",update)}
+  },[])
+  const GreetingIcon=greeting==="Good morning"?Sunrise:greeting==="Good afternoon"?Sun:greeting==="Good evening"?Moon:null
   const [plannerRefresh,setPlannerRefresh]=useState(0)
   const [data,setData]=useState<Dashboard|null>(null)
   const [loading,setLoading]=useState(true)
@@ -47,7 +58,7 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
     if(!coach?.is_active) {setLoading(false);return}
     setLoading(true)
     const {data:result,error:e}=await supabase.rpc("coach_operational_dashboard")
-    if(e) setError(e.message)
+    if(e) {setData(null);setError(e.message)}
     else {setData(result as Dashboard);setError("")}
     setLoading(false)
   },[coach?.is_active])
@@ -126,15 +137,17 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
   const btn="rounded-xl bg-[#ff7a1a] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40"
   return <div className="min-h-screen text-white">
     <div className="mx-auto max-w-[1180px] space-y-6 px-4 pb-28 pt-5 md:px-6 lg:px-8 lg:pb-7 lg:pt-7">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+      <header className={tab==="home"&&coach?.is_active?"rounded-[26px] border border-white/10 bg-[#121212] p-4 md:p-6":"border-b border-white/10 pb-5"}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
         <div><p className="text-xs font-bold uppercase tracking-[.2em] text-orange-300">BEARFIT / COACH PORTAL</p>
-          <h1 className="mt-2 text-2xl font-black">Welcome{coach?", "+coach.display_name:""}</h1>
+          <h1 className="mt-2 flex items-center gap-2 text-2xl font-black">{tab==="home"&&GreetingIcon&&<GreetingIcon size={24} className="shrink-0 text-orange-300" aria-hidden="true"/>}<span>{tab==="home"&&coach? (greeting||"Welcome")+", "+coachGreetingName(coach.display_name)+(greeting?"!":"") : "Welcome"+(coach?", "+coach.display_name:"")}</span></h1>
           <p className="mt-1 text-sm text-white/55">{coach?.allowedBranches?.length ? coach.allowedBranches.join(" · ") : (coach?.branch||"Account setup needed")} · {coach?.username?.toLowerCase()==="coachnate" ? "CoachNate" : (coach?.username||"Account not linked")}</p></div>
         <div className="flex gap-2"><button onClick={()=>void refresh()} className="rounded-xl border border-white/15 p-2.5" aria-label="Refresh"><RefreshCw size={17}/></button>
         <button type="button" disabled={busy==="signout"} onClick={()=>void signOut()}
           aria-label="Sign out of Coach Portal" className="flex items-center gap-1 rounded-xl border border-white/15 px-3 py-2 text-sm disabled:cursor-wait disabled:opacity-60">
           <LogOut size={16}/>{busy==="signout"?"Signing out…":"Sign out"}
-        </button></div>
+        </button></div></div>
+        {tab==="home"&&coach?.is_active&&<><p className="mt-2 text-sm font-semibold text-white/60">Show Up. Lead. Inspire.</p><CoachStartDayCard branch={coach.branch} allowedBranches={coach.allowedBranches} shifts={shifts} bookings={assigned} ready={Boolean(data)&&!loading} punchBusy={busy!==null} onPunch={punch} onRefresh={refresh}/></>}
       </header>
       {error&&<p role="alert" className="rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-200">{error}</p>}
       {notice&&<p role="status" className="rounded-xl border border-green-400/20 bg-green-400/10 p-4 text-sm text-green-200">{notice}</p>}
