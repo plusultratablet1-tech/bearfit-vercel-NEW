@@ -214,6 +214,7 @@ export default function CoachesPageClient({ role }: { role: "admin" | "staff" })
                   Coach Directory &amp; Rates
                 </Link>
               )}
+              {role === "admin" && <Link href="/staff/coaches/payroll" className="inline-flex items-center gap-2 rounded-xl border border-orange-400/40 px-4 py-2.5 text-sm font-bold text-orange-200 hover:bg-orange-400/10">Payroll &amp; Compensation</Link>}
               <button onClick={() => setRefreshId((v) => v + 1)} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:bg-white/5" type="button">
               <RefreshCw size={16} /> Refresh
             </button>
