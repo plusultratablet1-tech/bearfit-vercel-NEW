@@ -1,7 +1,8 @@
 import {getStaffAccess} from "@/lib/staff-access-server"
 import StaffMembersPageClient, { type MemberDirectoryItem } from "./StaffMembersPageClient"
 
-export default async function StaffMembersPage() {
+export default async function StaffMembersPage({searchParams}:{searchParams:Promise<{branch?:string;view?:string}>}) {
+  const params=await searchParams
   const {supabase,role}=await getStaffAccess()
 
   const { data, error } = await supabase
@@ -13,7 +14,10 @@ export default async function StaffMembersPage() {
 
   return (
     <StaffMembersPageClient
+      key={JSON.stringify([params.branch,params.view])}
       role={role}
+      initialBranch={params.branch}
+      initialView={params.view}
       initialMembers={(data ?? []) as MemberDirectoryItem[]}
       loadError={error?.message ?? null}
     />
