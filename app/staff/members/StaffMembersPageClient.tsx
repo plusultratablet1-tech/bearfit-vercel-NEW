@@ -116,12 +116,12 @@ function MemberTable({members}:{members:MemberDirectoryItem[]}){
 }
 
 export default function StaffMembersPageClient({
- role,initialMembers,loadError,
-}:{role:"staff"|"admin";initialMembers:MemberDirectoryItem[];loadError:string|null}){
- const [quickView,setQuickView]=useState<MemberQuickView>("all")
+ role,initialMembers,loadError,initialBranch,initialView,
+}:{role:"staff"|"admin";initialMembers:MemberDirectoryItem[];loadError:string|null;initialBranch?:string;initialView?:string}){
+ const [quickView,setQuickView]=useState<MemberQuickView>(()=>quickViews.find(q=>q.id===initialView)?.id??"all")
  const [layout,setLayout]=useState<Layout>("table")
  const [search,setSearch]=useState("")
- const [branchFilter,setBranchFilter]=useState("ALL")
+ const [branchFilter,setBranchFilter]=useState(initialMembers.some(m=>m.branch===initialBranch)?initialBranch!:"ALL")
  const [coachFilter,setCoachFilter]=useState("ALL")
  const [packageFilter,setPackageFilter]=useState("ALL")
  const [statusFilter,setStatusFilter]=useState("ALL")
