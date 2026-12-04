@@ -66,3 +66,13 @@ test("member-only RLS and explicit function grants are present", () => {
   assert.match(sql, /grant execute on function public\.member_training_checkin/)
   assert.match(sql, /grant execute on function public\.coach_complete_checkedin_booking/)
 })
+
+test("all linked members can see the check-in card even without today's confirmed booking", () => {
+  assert.match(dashboard, /member && <MemberTrainingCheckIn bookings=\{upcomingBookings\}/)
+  assert.match(member, /if \(!booking\) return \(/)
+  const unavailable = member.split("if (!booking) return (")[1].split("\n  return (")[0]
+  assert.match(unavailable, /No confirmed training session is available/)
+  assert.match(unavailable, /<button type="button" disabled/)
+  assert.match(unavailable, /I'm Here — Check In/)
+  assert.doesNotMatch(unavailable, /onClick|member_training_checkin/)
+})

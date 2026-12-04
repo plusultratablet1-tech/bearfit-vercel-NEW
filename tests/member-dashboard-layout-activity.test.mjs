@@ -30,3 +30,29 @@ test("activity filters and controls display genuine scoped session/payment recor
   assert.ok(account.includes('.in("status", ["pending", "confirmed"])'))
   assert.ok(dashboard.includes("confirmedBookings[0]"))
 })
+
+test("shared greetings follow Philippine time, rotate daily, and use the correct role", async () => {
+  const ts = await import("typescript")
+  const source = fs.readFileSync("lib/portal-greeting.ts", "utf8")
+  const compiled = ts.default.transpileModule(source, { compilerOptions: { module: ts.default.ModuleKind.ESNext, target: ts.default.ScriptTarget.ES2022 } }).outputText
+  const { getPortalGreeting, portalGreetingName } = await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"))
+  for (const role of ["coach", "member"]) {
+    const get = iso => getPortalGreeting(new Date(iso), role)
+    assert.equal(get("2026-12-03T16:00:00Z").greeting, "Good morning")
+    assert.equal(get("2026-12-04T03:59:59Z").greeting, "Good morning")
+    assert.equal(get("2026-12-04T04:00:00Z").greeting, "Good afternoon")
+    assert.equal(get("2026-12-04T09:59:59Z").greeting, "Good afternoon")
+    assert.equal(get("2026-12-04T10:00:00Z").greeting, "Good evening")
+    assert.equal(get("2026-12-04T15:59:59Z").message, get("2026-12-04T04:00:00Z").message)
+    assert.notEqual(get("2026-12-04T15:59:59Z").message, get("2026-12-04T16:00:00Z").message)
+  }
+  assert.notEqual(getPortalGreeting(new Date("2026-12-04T04:00:00Z"),"coach").message, getPortalGreeting(new Date("2026-12-04T04:00:00Z"),"member").message)
+  assert.equal(portalGreetingName("Nate","coach"), "Coach Nate")
+  assert.equal(portalGreetingName("Coach Joaquin","coach"), "Coach Joaquin")
+  assert.equal(portalGreetingName("Debbie Singson","member"), "Debbie Singson")
+  assert.equal(portalGreetingName(null,"member"), "Member")
+  const coach = fs.readFileSync("app/coach/CoachHomeClient.tsx", "utf8")
+  assert.ok(coach.includes('<PortalGreeting name={coach.display_name} role="coach"/>'))
+  assert.doesNotMatch(dashboard, /<PortalGreeting/)
+  assert.match(dashboard, /Welcome,/)
+})
