@@ -53,5 +53,6 @@ test("shared greetings follow Philippine time, rotate daily, and use the correct
   assert.equal(portalGreetingName(null,"member"), "Member")
   const coach = fs.readFileSync("app/coach/CoachHomeClient.tsx", "utf8")
   assert.ok(coach.includes('<PortalGreeting name={coach.display_name} role="coach"/>'))
-  assert.ok(dashboard.includes('<PortalGreeting name={displayName} role="member" />'))
+  assert.doesNotMatch(dashboard, /<PortalGreeting/)
+  assert.match(dashboard, /Welcome,/)
 })
