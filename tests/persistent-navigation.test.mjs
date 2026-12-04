@@ -57,7 +57,7 @@ test("07 active tab reflects actual URL even on nested routes",()=>{
 })
 test("08 member dashboard no longer renders its own duplicate nav",()=>{
  assert.doesNotMatch(dashboard,/<aside|MobileNavItem|navItems\.map/)
- assert.match(dashboard,/Welcome,/)
+ assert.ok(dashboard.includes('<PortalGreeting name={displayName} role="member" />'))
 })
 test("09 all route loaders render placeholders without sidebar/navigation",()=>{
  for(const loader of [memberLoading,staffLoading,staffMembersLoading,memberProfileLoading]){
