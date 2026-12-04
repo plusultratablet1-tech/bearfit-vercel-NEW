@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { CheckCircle2, MapPin, ScanLine } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import type { BookingRow } from "@/lib/member-account"
@@ -97,7 +98,26 @@ export default function MemberTrainingCheckIn({ bookings }: { bookings: BookingR
     }
   }
 
-  if (!booking) return null
+  if (!booking) return (
+    <section aria-label="BearFit member check-in" className="mb-5 rounded-[26px] border border-white/10 bg-[#121212] p-4 shadow-xl md:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[.15em] text-white/55">BearFit · Member Check-In</p>
+          <h2 className="mt-2 text-2xl font-black text-white md:text-3xl">Show Up. Get Stronger.</h2>
+        </div>
+        <ScanLine size={25} className="text-white/70" aria-hidden="true" />
+      </div>
+      <div className="mt-5 flex flex-col items-center gap-4 rounded-[24px] bg-[#242424] px-4 py-7 text-center md:px-8">
+        <ScanLine size={37} className="text-white/60" aria-hidden="true" />
+        <h3 className="text-xl font-black text-white">Ready to train?</h3>
+        <p className="max-w-lg text-sm text-white/60">No confirmed training session is available for check-in today. When your session is confirmed, you can check in here on arrival.</p>
+        <button type="button" disabled className="flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-4 text-base font-black text-[#202020] disabled:cursor-not-allowed disabled:opacity-40">
+          <CheckCircle2 size={20} aria-hidden="true" /> I'm Here — Check In
+        </button>
+        <Link href="/member/schedule" className="text-sm font-bold text-orange-300 hover:underline">View my schedule</Link>
+      </div>
+    </section>
+  )
 
   return (
     <section aria-label="BearFit member check-in" className="mb-5 rounded-[26px] border border-white/10 bg-[#121212] p-4 shadow-xl md:p-6">
