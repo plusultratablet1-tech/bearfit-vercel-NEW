@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import MemberTrainingCheckIn from "@/components/bearfit/MemberTrainingCheckIn"
+import PortalGreeting from "@/components/bearfit/PortalGreeting"
 import type {
   BearforceSummary,
   BookingRow,
@@ -302,9 +303,7 @@ export default function BearfitDashboardClient({
 
             <section className="grid gap-4 py-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,1fr)] lg:items-stretch">
               <div className="flex min-w-0 flex-col justify-center">
-                <h1 className="text-2xl font-medium text-white/75 md:text-3xl">
-                  Welcome, <span className="font-extrabold text-white">{displayName}</span>
-                </h1>
+                <PortalGreeting name={displayName} role="member" />
                 <p className="mt-1 break-all text-sm text-white/45">
                   {member?.member_code ? `${member.member_code.toLowerCase()}@members.bearfit.ph` : userEmail || "Signed-in BearFit member"}
                 </p>
