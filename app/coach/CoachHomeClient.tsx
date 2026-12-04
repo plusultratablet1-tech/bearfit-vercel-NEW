@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { parseGuestCode } from "@/lib/guest-qr"
 import CoachDashboardMemberLayout from "./CoachDashboardMemberLayout"
+import PortalGreeting from "@/components/bearfit/PortalGreeting"
 import CoachClientCards from "./CoachClientCards"
 import CoachActivityPanel from "./CoachActivityPanel"
 import CoachScheduleOverview from "./CoachScheduleOverview"
@@ -128,7 +129,7 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
     <div className="mx-auto max-w-[1180px] space-y-6 px-4 pb-28 pt-5 md:px-6 lg:px-8 lg:pb-7 lg:pt-7">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
         <div><p className="text-xs font-bold uppercase tracking-[.2em] text-orange-300">BEARFIT / COACH PORTAL</p>
-          <h1 className="mt-2 text-2xl font-black">Welcome{coach?", "+coach.display_name:""}</h1>
+          {tab==="home"&&coach ? <div className="mt-2"><PortalGreeting name={coach.display_name} role="coach"/></div> : <h1 className="mt-2 text-2xl font-black">Welcome{coach?", "+coach.display_name:""}</h1>}
           <p className="mt-1 text-sm text-white/55">{coach?.allowedBranches?.length ? coach.allowedBranches.join(" · ") : (coach?.branch||"Account setup needed")} · {coach?.username?.toLowerCase()==="coachnate" ? "CoachNate" : (coach?.username||"Account not linked")}</p></div>
         <div className="flex gap-2"><button onClick={()=>void refresh()} className="rounded-xl border border-white/15 p-2.5" aria-label="Refresh"><RefreshCw size={17}/></button>
         <button type="button" disabled={busy==="signout"} onClick={()=>void signOut()}
