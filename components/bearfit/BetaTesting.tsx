@@ -60,6 +60,226 @@ function ScreenshotView({taskId,coachId}:{taskId:string;coachId?:string}){
  }
  return <div className="mt-2"><button type="button" className={outline} disabled={busy} onClick={()=>void show()}>{busy?"Loading…":src?"Hide screenshot":"View screenshot"}</button>{error&&<p role="alert" className="mt-2 text-xs text-red-300">{error}</p>}{src&&<img src={src} alt="Coach-submitted beta test screenshot" className="mt-2 max-h-[500px] max-w-full rounded-lg object-contain"/>}</div>
 }
+const testGuides: Partial<Record<string, {steps:string[];expected:string}>> = {
+  "login": {
+    "steps": [
+      "Open the Coach Portal. If already signed in, use your next normal login rather than interrupting active work.",
+      "Enter your assigned username and password, then sign in.",
+      "Check that the coach Home opens under your own account."
+    ],
+    "expected": "Your own coach dashboard opens without a login error."
+  },
+  "profile": {
+    "steps": [
+      "Open Home and check your displayed name, Coach ID and branch or allowed branches.",
+      "Open Profile and compare the displayed account details with your actual assignment.",
+      "Report any discrepancy without changing another person's information."
+    ],
+    "expected": "The name, ID and branch assignment are correct."
+  },
+  "nav": {
+    "steps": [
+      "Open Home, Schedule, Clients, Payments and Profile using the navigation.",
+      "Check each page loads and displays information appropriate to your coach account.",
+      "Return to Home and reopen the checklist."
+    ],
+    "expected": "All five tabs work and remain within your coach account."
+  },
+  "roster": {
+    "steps": [
+      "Open Clients and choose All Clients; clear any search text.",
+      "Compare the displayed roster with your actual assigned clients.",
+      "Use Show more if available; report missing or unexpected clients by member ID only."
+    ],
+    "expected": "All and only your assigned clients appear."
+  },
+  "search": {
+    "steps": [
+      "Open Clients and select All Clients.",
+      "Enter a known assigned client's name in Search client name or ID.",
+      "Clear the field and repeat using the client's member ID."
+    ],
+    "expected": "Both searches return the correct assigned client; clearing restores the roster."
+  },
+  "profiledetail": {
+    "steps": [
+      "Find one assigned client in Clients.",
+      "Tap View Client and inspect Overview, History, Schedule and Notes.",
+      "Check member identity, branch, package and assignment against your records."
+    ],
+    "expected": "The correct client profile opens with the appropriate coach-scoped information."
+  },
+  "balance": {
+    "steps": [
+      "Open Clients and tap View Client for an assigned member.",
+      "Review Overview and Package Records, including Total / Used / Left for the relevant cycle.",
+      "Compare with reliable records; do not adjust balances or treat incomplete history as a deduction."
+    ],
+    "expected": "The recorded package and remaining balance agree with verified records, or a discrepancy is reported."
+  },
+  "history": {
+    "steps": [
+      "Open an assigned client's View Client page.",
+      "Select History and review training dates, labels and recorded remaining sessions when available.",
+      "Compare with your records; distinguish session logs from owner-reported dates."
+    ],
+    "expected": "Recorded sessions are accurate; incomplete historical coverage is identified rather than guessed."
+  },
+  "notes": {
+    "steps": [
+      "Open View Client for a member you actually train and select Notes.",
+      "Enter a genuine training note about exercises, progress or goals; avoid sensitive details.",
+      "Tap Save note, then reopen Notes or refresh and verify the same entry."
+    ],
+    "expected": "The genuine note persists under the correct client without changing package balances."
+  },
+  "book": {
+    "steps": [
+      "Agree on an actual future training time with an assigned client.",
+      "Open Schedule, find Book a client session and tap Book New Session.",
+      "Select the client, training type, Philippine date/time and duration; leave repeat off unless genuinely agreed.",
+      "Tap Book daily session (or the weekly option only for agreed recurring sessions)."
+    ],
+    "expected": "The valid booking is confirmed and visible to Member and Admin; no sessions are deducted."
+  },
+  "request": {
+    "steps": [
+      "Open Schedule and locate Session Requests.",
+      "Select a genuine pending request from your client and verify the agreed time and availability.",
+      "Tap Confirm Session and check the booking status."
+    ],
+    "expected": "The request becomes a confirmed session visible to the client; no duplicate booking or deduction occurs."
+  },
+  "reschedule": {
+    "steps": [
+      "Agree on the revised date/time with a client who has an actual pending request.",
+      "In Schedule → Session Requests, expand Reschedule for that request.",
+      "Enter the agreed revised time and tap Confirm revised schedule.",
+      "Check the revised schedule and ask the client to verify their portal."
+    ],
+    "expected": "The request is confirmed at the agreed revised time. If no eligible request exists, leave Not tested."
+  },
+  "calendar": {
+    "steps": [
+      "Open Schedule and find Weekly Calendar.",
+      "Navigate to the booking week and select its date to open the Daily view.",
+      "Compare the client's name, training type, time and status with the agreed booking.",
+      "Ask the client to verify the same booking in their own portal."
+    ],
+    "expected": "Both portals show the same correct booking and Philippine time."
+  },
+  "swipe": {
+    "steps": [
+      "Open Home on your phone when you have multiple actual sessions for the day.",
+      "Locate today's scheduled client cards and try swiping horizontally; use any visible navigation controls.",
+      "Verify each displayed client and time against Schedule."
+    ],
+    "expected": "All scheduled clients can be reviewed without missing or duplicated entries. Report if swipe/navigation is unavailable."
+  },
+  "clockin": {
+    "steps": [
+      "At your assigned gym when starting actual duty, enable location services and open Schedule.",
+      "Tap the available clock-in control; select the correct branch if prompted.",
+      "Tap Verify GPS & Clock In and grant location permission.",
+      "Check the recorded time and on-duty status; if a prior shift is open, contact Admin."
+    ],
+    "expected": "A valid GPS-verified clock-in records the correct actual time and branch. Do not create a fake shift."
+  },
+  "arrival": {
+    "steps": [
+      "Use an actual confirmed session with a client who has arrived at the gym.",
+      "Ask the client to open their own Member Portal and find I'm Here.",
+      "Have the client tap I'm Here and grant GPS permission at the gym; never sign in for them.",
+      "Ask them to confirm the success message."
+    ],
+    "expected": "The client's genuine arrival is recorded for the correct booking."
+  },
+  "verify": {
+    "steps": [
+      "After a real client check-in, open Schedule → Weekly Calendar.",
+      "Select today's date and tap Refresh attendance in the Daily view.",
+      "Locate that client's confirmed booking and inspect the arrival indicator and time."
+    ],
+    "expected": "The correct booking shows the client's recorded GPS arrival."
+  },
+  "complete": {
+    "steps": [
+      "Use a real confirmed booking with a verified client arrival.",
+      "Conduct the actual training session; do not complete it early merely to test.",
+      "Open Schedule, select the correct date and booking, then tap Complete Session when eligible.",
+      "Follow any confirmation prompt and verify the completed status."
+    ],
+    "expected": "The actual session is marked completed and the package record is updated once."
+  },
+  "deduct": {
+    "steps": [
+      "Before an actual session is completed, record the client's relevant remaining balance in View Client.",
+      "After genuine completion via Schedule, reopen the same client and package cycle.",
+      "Compare the remaining balance and History with the earlier recorded value."
+    ],
+    "expected": "Exactly one eligible package session is deducted for the completed booking. Report a mismatch; never manually deduct to test."
+  },
+  "duplicate": {
+    "steps": [
+      "Open Schedule and select the date of a genuinely completed booking.",
+      "Inspect the completed booking and refresh the page.",
+      "Verify Complete Session is no longer available for that booking and compare the remaining balance again.",
+      "Do not submit a second deduction or create another booking to test this."
+    ],
+    "expected": "The completed booking cannot be completed again through the UI and the balance is unchanged."
+  },
+  "clockout": {
+    "steps": [
+      "At the gym at the actual end of your duty, open Schedule.",
+      "Tap the available clock-out control and select the correct branch if prompted.",
+      "Tap Verify GPS & Clock Out and allow location access.",
+      "Check the recorded time and off-duty status."
+    ],
+    "expected": "Your actual duty is closed with a GPS-verified clock-out. Escalate an incorrect or blocked record to Admin."
+  },
+  "payment": {
+    "steps": [
+      "Open Payments and review Client Payment Status.",
+      "Select or locate an assigned client and compare the displayed status and Admin-confirmed payable with verified records.",
+      "Inspect Payment records & transfer reporting if needed; never submit a fictitious transfer."
+    ],
+    "expected": "The verified payment status and confirmed payable match records. Missing verification alone does not imply debt."
+  },
+  "discrepancy": {
+    "steps": [
+      "Open Clients, find the affected member and inspect View Client; use Payments for payment concerns.",
+      "Compare the package or payment with verified records and identify the discrepancy.",
+      "Return to this checklist, choose Failed if a discrepancy exists, and describe it using member ID only where needed.",
+      "Attach a redacted screenshot if helpful and tap Save result for Admin."
+    ],
+    "expected": "Admin receives the actual discrepancy; no underlying payment or package record is edited. If none exists, note that rather than inventing an issue."
+  },
+  "renewal": {
+    "steps": [
+      "Open Clients and clear the search field.",
+      "Tap Renewal Soon and review the displayed client cards.",
+      "Compare with active clients who have zero to two sessions left; inspect the count."
+    ],
+    "expected": "Only active clients with 0–2 remaining sessions appear; an accurate empty list is valid."
+  },
+  "reminders": {
+    "steps": [
+      "Open Home and inspect Updates & Reminders and any payment or renewal reminders.",
+      "Use Open Schedule to check the actual session reminders and pending requests.",
+      "Open Clients → Renewal Soon and compare relevant renewal information."
+    ],
+    "expected": "Reminder links work and relevant reminders match actual records; report missing or incorrect reminders."
+  },
+  "qr": {
+    "steps": [
+      "Open the coach portal and inspect the main navigation.",
+      "Verify Clients is present instead of a dedicated member Scan QR tab.",
+      "Tap Clients and confirm that your assigned roster opens."
+    ],
+    "expected": "Clients replaces the member QR navigation; legitimate guest operations elsewhere are unaffected."
+  }
+}
+
 function TestTask({task,result,onSaved}:{task:Task;result?:Result;onSaved:(r:Result)=>void}){
  const [status,setStatus]=useState<Status>(result?.status||"not_tested"),[feedback,setFeedback]=useState(result?.feedback||""),[photo,setPhoto]=useState<string|null>(null),[remove,setRemove]=useState(false),[processing,setProcessing]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("")
  const dirty=status!==(result?.status||"not_tested")||feedback!==(result?.feedback||"")||photo!==null||remove
@@ -79,6 +299,12 @@ function TestTask({task,result,onSaved}:{task:Task;result?:Result;onSaved:(r:Res
  return <details className="rounded-xl border border-white/10 bg-[#242424] p-3">
   <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span className="min-w-0 flex-1 text-sm font-bold">{task.sort_order}. {task.label}</span><span className={"text-xs font-semibold "+(result?.status==="passed"?"text-emerald-300":result?.status==="failed"?"text-red-300":"text-white/55")}>{labels[result?.status||"not_tested"]}</span><ChevronDown size={15}/></summary>
   <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+   {testGuides[task.task_id]&&<section aria-label="How to test" className="rounded-xl border border-orange-500/20 bg-[#171717] p-3 sm:p-4">
+    <h3 className="text-sm font-bold text-orange-300">How to test</h3>
+    <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-white/80">{testGuides[task.task_id]?.steps.map((step,i)=><li key={i} className="pl-1">{step}</li>)}</ol>
+    <div className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3"><p className="text-xs font-bold text-emerald-300">Expected result</p><p className="mt-1 text-sm leading-relaxed text-white/80">{testGuides[task.task_id]?.expected}</p></div>
+   </section>}
+   <p className="text-xs text-white/55">Only mark Passed after verifying the expected result. If prerequisites are missing, leave Not tested; use Not applicable only with a reason.</p>
    <Link href={task.target_path} className="inline-flex items-center gap-2 text-xs font-bold text-orange-300">Open feature <ArrowRight size={14}/></Link>
    <label className="block text-xs font-semibold">Test result<select value={status} disabled={saving} onChange={e=>{setStatus(e.target.value as Status);setNotice("")}} className="mt-2 block w-full rounded-xl border border-white/15 bg-[#141414] p-3 text-sm">{statuses.map(s=><option key={s} value={s}>{labels[s]}</option>)}</select></label>
    <label className="block text-xs font-semibold">Feedback {status==="failed"||status==="not_applicable"?"(required)":"(optional)"}<textarea value={feedback} disabled={saving} maxLength={2000} rows={3} onChange={e=>{setFeedback(e.target.value);setNotice("")}} placeholder="Describe what happened, what you expected and the affected feature. Use member ID only if necessary." className="mt-2 block w-full rounded-xl border border-white/15 bg-[#141414] p-3 text-sm"/></label>
