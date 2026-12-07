@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import MemberTrainingCheckIn from "@/components/bearfit/MemberTrainingCheckIn"
+import {MemberBetaTesting} from "@/components/bearfit/MemberBetaTesting"
 import type {
   BearforceSummary,
   BookingRow,
@@ -325,6 +326,7 @@ export default function BearfitDashboardClient({
             </section>
 
             {member && <MemberTrainingCheckIn bookings={upcomingBookings} />}
+            {member && <MemberBetaTesting />}
 
             {loadError && (
               <div className="mb-5 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
