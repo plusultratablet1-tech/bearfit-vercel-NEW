@@ -32,9 +32,9 @@ function rowsToCsv(rows:string[][]){
  a.href=url;a.download="bearfit-daily-reconciliation.csv";document.body.appendChild(a);a.click();a.remove()
  URL.revokeObjectURL(url)
 }
-export default function ReconciliationClient({data}:{data:ReconciliationData}){
+export default function ReconciliationClient({data,initialBranch}:{data:ReconciliationData;initialBranch?:string}){
  const router=useRouter()
- const [scope,setScope]=useState<Scope>(ALL_BRANCHES)
+ const [scope,setScope]=useState<Scope>(BEARFIT_BRANCHES.find(b=>b.id===initialBranch)?.id??ALL_BRANCHES)
  const [pickerDate,setPickerDate]=useState(data.date)
  const stats=useMemo(()=>reconciliationStats(data,scope),[data,scope])
  const complete=data.failed.length===0
@@ -47,7 +47,7 @@ export default function ReconciliationClient({data}:{data:ReconciliationData}){
  const exceptionTotal=exceptionOkay?exceptions.reduce((sum,item)=>sum+Number(stats[item.key]),0):null
  function changeDate(value:string){
   setPickerDate(value)
-  if(value&&selectedDay(value)===value)router.push("/staff/reconciliation?date="+encodeURIComponent(value))
+  if(value&&selectedDay(value)===value)router.push("/staff/reconciliation?"+new URLSearchParams({date:value,branch:scope}).toString())
  }
  function downloadReport(){
   if(!complete)return

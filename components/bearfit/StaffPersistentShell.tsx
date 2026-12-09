@@ -2,9 +2,10 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import {
-  Bell,
+  Menu,
+  X,
   CalendarDays,
   LayoutDashboard,
   ClipboardList,
@@ -12,7 +13,6 @@ import {
   CreditCard,
   Gift,
   LogOut,
-  MessageCircle,
   Package,
   ScanLine,
   ShieldCheck,
@@ -46,6 +46,7 @@ type Props = {
 export default function StaffPersistentShell({ role, children }: Props) {
   const activePath = usePathname()
   const router=useRouter()
+  const [moreOpen,setMoreOpen]=useState(false)
   // Preload likely next tabs, then expand to any destination on user intent.
   // Access to all prefetched routes is still enforced server-side.
 
@@ -56,6 +57,13 @@ export default function StaffPersistentShell({ role, children }: Props) {
 
   const roleLabel = role === "admin" ? "Admin" : "Staff"
   const visibleNavItems=role==="admin"?navItems:navItems.filter(item=>item.href!=="/staff/home"&&item.href!=="/staff/reconciliation"&&item.href!=="/staff/profile")
+
+  const primaryPaths=["/staff/home","/staff/schedule","/staff/members","/staff/payments"]
+  const mobileItems=role==="admin"?visibleNavItems.filter(item=>primaryPaths.includes(item.href)).sort((a,b)=>primaryPaths.indexOf(a.href)-primaryPaths.indexOf(b.href)):visibleNavItems
+  const moreItems=visibleNavItems.filter(item=>!primaryPaths.includes(item.href))
+  const groups=[{title:"",paths:["/staff/home"]},{title:"Operations",paths:["/staff/schedule","/staff/checkin","/staff/coaches"]},{title:"Client management",paths:["/staff/members","/staff/packages","/staff/guests","/staff/rewards"]},{title:"Financial management",paths:["/staff/payments","/staff/reconciliation"]},{title:"Account",paths:["/staff/profile"]}]
+  const desktopGroups=role==="admin"?groups.map(g=>({...g,items:g.paths.map(path=>visibleNavItems.find(item=>item.href===path)).filter((item):item is typeof navItems[number]=>Boolean(item))})):[{title:"",items:visibleNavItems}]
+  const moreActive=moreItems.some(item=>activePath===item.href||activePath.startsWith(item.href+"/"))
 
   return (
     <main className="min-h-screen bg-[#020b1c] text-white">
@@ -78,7 +86,7 @@ export default function StaffPersistentShell({ role, children }: Props) {
           </div>
 
           <nav className="flex-1 space-y-2 border-t border-white/10 px-3 py-4">
-            {visibleNavItems.map((item) => {
+            {desktopGroups.map(group=><div key={group.title} className="space-y-1">{group.title&&<p className="px-4 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wider text-white/45">{group.title}</p>}{group.items.map((item) => {
               const Icon = item.icon
               const active = activePath === item.href || activePath.startsWith(item.href + "/")
 
@@ -100,16 +108,10 @@ export default function StaffPersistentShell({ role, children }: Props) {
                   <span className="font-medium">{item.label}</span>
                 </Link>
               )
-            })}
+            })}</div>)}
           </nav>
 
           <div className="space-y-1 border-t border-white/10 p-3">
-            <button type="button" title="Notifications coming soon" className="flex w-full cursor-default items-center gap-3 rounded-xl px-4 py-3 text-sm text-white/45">
-              <Bell size={17} /> Notifications
-            </button>
-            <button type="button" title="Messages coming soon" className="flex w-full cursor-default items-center gap-3 rounded-xl px-4 py-3 text-sm text-white/45">
-              <MessageCircle size={17} /> Messages
-            </button>
             <button
               type="button"
               onClick={handleSignOut}
@@ -152,13 +154,20 @@ export default function StaffPersistentShell({ role, children }: Props) {
           {children}
         </section>
 
+        {role==="admin"&&moreOpen&&<div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="More admin workspaces">
+          <button className="absolute inset-0 bg-black/65" aria-label="Close menu" onClick={()=>setMoreOpen(false)}/>
+          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl border border-white/15 bg-[#07101f] p-5 pb-[max(24px,env(safe-area-inset-bottom))]">
+            <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">More workspaces</h2><button autoFocus aria-label="Close menu" onClick={()=>setMoreOpen(false)} className="rounded-lg p-2"><X size={20}/></button></div>
+            <div className="grid grid-cols-2 gap-2">{moreItems.map(item=>{const Icon=item.icon;return <Link key={item.href} href={item.href} onClick={()=>setMoreOpen(false)} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 text-sm"><Icon size={18} className="text-orange-300"/>{item.label}</Link>})}</div>
+          </div>
+        </div>}
         <nav
           aria-label={`${roleLabel} app navigation`}
           className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#07101f]/95 px-2 pt-2 backdrop-blur-xl lg:hidden"
           style={{ paddingBottom: "max(env(safe-area-inset-bottom), 10px)" }}
         >
-          <div className="mx-auto flex max-w-lg gap-1 overflow-x-auto">
-            {visibleNavItems.map((item) => {
+          <div className={role==="admin"?"mx-auto flex max-w-lg gap-1":"mx-auto flex max-w-lg gap-1 overflow-x-auto"}>
+            {mobileItems.map((item) => {
               const Icon = item.icon
               const active = activePath === item.href || activePath.startsWith(item.href + "/")
 
@@ -170,7 +179,7 @@ export default function StaffPersistentShell({ role, children }: Props) {
                   onPointerEnter={()=>router.prefetch(item.href)}
                   onFocus={()=>router.prefetch(item.href)}
                   onTouchStart={()=>router.prefetch(item.href)}
-                  className={`flex min-h-14 min-w-[65px] flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[10px] font-semibold transition ${
+                  className={`flex min-h-14 ${role==="admin"?"min-w-0":"min-w-[65px]"} flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[10px] font-semibold transition ${
                     active ? "bg-[#ff7a1a] text-white" : "text-white/55 active:bg-white/10 active:text-white"
                   }`}
                 >
@@ -179,6 +188,7 @@ export default function StaffPersistentShell({ role, children }: Props) {
                 </Link>
               )
             })}
+            {role==="admin"&&<button type="button" aria-expanded={moreOpen} onClick={()=>setMoreOpen(true)} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[10px] font-semibold ${moreActive?"bg-[#ff7a1a] text-white":"text-white/55"}`}><Menu size={18}/><span>More</span></button>}
           </div>
         </nav>
       </div>
