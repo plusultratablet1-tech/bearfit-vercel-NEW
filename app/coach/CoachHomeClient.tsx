@@ -210,6 +210,7 @@ export default function CoachHomeClient({coach,tab="home",initialMemberCode}:{co
         </>}
 
       </>}
+      {tab==="profile"&&coach?.is_active&&<section className={card}><h2 className="text-lg font-bold">My Earnings</h2><p className="mt-2 text-sm text-white/55">Review your attendance, approved conductions and draft compensation by cut-off.</p><a href="/coach/earnings" className={btn+" mt-4 inline-block"}>View My Earnings</a></section>}
       {tab==="profile"&&<section className={card}>
         <h2 className="flex items-center gap-2 text-lg font-bold"><LockKeyhole size={18} className="text-[#ff7a1a]"/> Change password</h2>
         <form onSubmit={e=>void changePassword(e)} className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto]">
